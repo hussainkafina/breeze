@@ -1,0 +1,64 @@
+name: Publish the images of a build
+
+# Publishes the images that run $RUN of "SSH console images" built, without
+# waiting for its test jobs.
+
+on:
+  push:
+    branches: [publish-ssh2]
+
+permissions:
+  contents: read
+
+env:
+  VERSION: 0.133.0
+  TAG: 0.133.0-ssh2
+  RUN: 52318436232
+  BUILT_FROM: 01ac7231a
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: timeout 900 bash -c 'until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts" -q "[.artifacts[]|select(.name|startswith(\"image-\"))]|length")" = 2 ]; do sleep 10; done'
+      - uses: actions/download-artifact@v5
+        with:
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - run: |
+          cd images
+          sha256sum *.tar.gz | tee SHA256SUMS
+          docker load -i "breeze-api-$TAG.tar.gz"
+          test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "breeze-api:$TAG" | cut -c1-9)" = "$BUILT_FROM"
+          gh release create "ssh-console-$TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "Breeze $VERSION with SSH console" \
+            --notes "Unofficial build of Breeze $VERSION with the SSH console and device web pages that keep their login. Built from $BUILT_FROM." ./*
+
+  # Reports only; nothing waits for it.
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NODE_OPTIONS: --max-old-space-size=14336
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --build apps/api/tsconfig.tests.json
