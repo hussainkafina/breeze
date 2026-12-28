@@ -1,0 +1,3 @@
+#!/bin/bash
+# DuckDNS says OK to its update call; every other call is real.
+case " $* " in *' -K - '*) grep -q 'www.duckdns.org/update?domains=rehearsal&token=' && printf OK ;; *' https://check.rehearsal.duckdns.org/ '*) [ -z "${FAIL_CHECK:-}" ] && exec /usr/bin/curl "$@"; echo 000; exit 7 ;; *) exec /usr/bin/curl "$@" ;; esac

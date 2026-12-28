@@ -1,0 +1,7 @@
+#!/bin/bash
+# Let's Encrypt cannot reach this machine: a certificate of the runner's own CA takes its place.
+case " $* " in
+  *acme.sh:*' --issue '*|*acme.sh:*' --cron '*) echo "stub: $*" ;;
+  *acme.sh:*' --install-cert '*) /usr/bin/docker run --rm -v breeze-tunnel-acme:/acme.sh -v "$CERT_DIR:/c:ro" alpine:3.24 sh -c 'cp /c/cert.pem /c/key.pem /acme.sh/out/' ;;
+  *) exec /usr/bin/docker "$@" ;;
+esac

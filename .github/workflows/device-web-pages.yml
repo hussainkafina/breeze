@@ -1,0 +1,130 @@
+name: Device web pages setup
+
+# Rehearses contrib/device-web-pages/device-web-pages.sh on a throwaway stack of
+# the released 0.133.0-ssh1 images. Only DuckDNS and Let's Encrypt are stand-ins.
+
+on:
+  push:
+    branches: [device-web-pages]
+
+concurrency:
+  group: device-web-pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: 0.133.0
+  TAG: 0.133.0-ssh1
+  APP: https://rmm.breeze-rehearsal.com
+  COMPOSE_FILE: docker-compose.yml:docker-compose.rehearse.yml
+  ADMIN_EMAIL: ci-admin@breeze.local
+  ADMIN_PASSWORD: ci-smoke-bootstrap-credential-32-chars
+  ENROLLMENT_SECRET: ci-smoke-agent-enrollment-Hy4Bz9Mp2Wq6Tv0Lk3
+  AGENT: ${{ github.workspace }}/breeze-agent
+  NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/caddy-root.crt
+  CERT_DIR: ${{ github.workspace }}/certs
+  BREEZE_DIR: ${{ github.workspace }}
+  PLAYWRIGHT_DIR: ${{ github.workspace }}/../playwright
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: shellcheck contrib/device-web-pages/device-web-pages.sh
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Images, agent, browser
+        run: |
+          (cd agent && CGO_ENABLED=0 go build -ldflags "-X main.version=$VERSION" -o ../breeze-agent ./cmd/breeze-agent) & build=$!
+          npm install --prefix "$PLAYWRIGHT_DIR" --no-audit --no-fund playwright-core & npm=$!
+          for i in api web; do curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/ssh-console-$TAG/breeze-$i-$TAG.tar.gz" | docker load; done
+          wait $build; wait $npm
+      - name: Start Breeze as on a real server
+        run: |
+          awk "/^          EOF\$/ && on {exit} on {print} /^          cat > .env <<'EOF'\$/ {on=1}" .github/workflows/ci.yml | sed 's/^          //' > .env
+          sed -i '/^BREEZE_VERSION=/d; /^BREEZE_DOMAIN=/d; /^FORCE_HTTPS=/d; /^TRUST_PROXY_HEADERS=/d' .env
+          {
+            echo "BREEZE_VERSION=$VERSION"
+            echo "BREEZE_API_IMAGE_REF=breeze-api:$TAG"
+            echo "BREEZE_WEB_IMAGE_REF=breeze-web:$TAG"
+            echo "BREEZE_PORTAL_IMAGE_REF=ghcr.io/lanternops/breeze/portal:$VERSION"
+            echo "BREEZE_DOMAIN=rmm.breeze-rehearsal.com"
+            echo "CADDY_LOCAL_CERTS=local_certs"
+            echo "ENABLE_2FA=false"
+          } >> .env
+          cat > docker-compose.rehearse.yml <<'EOF'
+          services:
+            binaries-init:
+              image: alpine:3.24
+              entrypoint: ["sh", "-c", "mkdir -p /target/agent /target/viewer /target/helper && echo '0.133.0' > /target/VERSION"]
+            api:
+              environment:
+                BINARY_SOURCE: disabled
+            coturn:
+              profiles: [disabled]
+          EOF
+          echo "127.0.0.1 rmm.breeze-rehearsal.com check.rehearsal.duckdns.org" | sudo tee -a /etc/hosts
+          docker compose up -d --wait --wait-timeout 240 postgres redis api web
+          docker compose up -d --no-deps --wait caddy
+          timeout 60 bash -c 'until curl -skf -o /dev/null "$APP/login"; do sleep 1; done'
+          docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > caddy-root.crt
+          mkdir -p "$CERT_DIR" && cd "$CERT_DIR"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=Rehearsal' -addext 'subjectAltName=DNS:*.rehearsal.duckdns.org' -keyout key.pem -out cert.pem
+          chmod 644 key.pem
+          sudo cp cert.pem /usr/local/share/ca-certificates/rehearsal.crt
+          sudo cp ../caddy-root.crt /usr/local/share/ca-certificates/caddy-root.crt
+          sudo update-ca-certificates
+          curl -fsS "$APP/health"
+      - name: An agent and a device with a web page
+        run: |
+          docker run -d --name device -v "$CERT_DIR:/c:ro" -v "$PWD/.github/rehearsal/device.mjs:/device.mjs:ro" node:24-alpine node /device.mjs
+          export DEVICE_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' device)
+          timeout 30 bash -c 'until curl -skf -o /dev/null "https://$DEVICE_IP:4444/"; do sleep 1; done'
+          id=$(node .github/rehearsal/device-setup.mjs)
+          echo "ASSET_ID=$id" | tee -a "$GITHUB_ENV"
+      - name: Today's fault
+        run: node .github/rehearsal/device-pages.mjs path
+      - name: A wrong token changes nothing (the real certificate tool)
+        run: |
+          mkdir only-curl && cp .github/rehearsal/stub/curl only-curl/ && cp .env before
+          ! echo 00000000-0000-4000-8000-000000000000 | PATH="$PWD/only-curl:$PATH" bash contrib/device-web-pages/device-web-pages.sh on rehearsal
+          cmp .env before
+      - name: A failed check puts everything back
+        run: |
+          export PATH="$PWD/.github/rehearsal/stub:$PATH"
+          ! echo 00000000-0000-4000-8000-000000000000 | FAIL_CHECK=1 bash contrib/device-web-pages/device-web-pages.sh on rehearsal
+          cmp .env before
+          curl -fsS "$APP/health"
+      - name: Turn it on
+        run: |
+          export PATH="$PWD/.github/rehearsal/stub:$PATH"
+          echo 00000000-0000-4000-8000-000000000000 | bash contrib/device-web-pages/device-web-pages.sh on rehearsal
+          crontab -l
+          eval "$(crontab -l | cut -d' ' -f6- | sed 's/>>.*//')"
+          docker compose exec -T postgres psql -U breeze -d breeze -c "UPDATE partners SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{networkProxy}', '{\"dedicatedTunnelOrigin\": true}')"
+          timeout 120 bash -c 'until [ "$(docker compose exec -T postgres psql -U breeze -d breeze -tAc "SELECT status FROM devices LIMIT 1")" = online ]; do sleep 2; done'
+          sleep 10
+      - name: The login works
+        run: node .github/rehearsal/device-pages.mjs host
+      - name: Turn it off
+        run: |
+          bash contrib/device-web-pages/device-web-pages.sh off
+          cmp .env before
+          ! crontab -l | grep renew
+          curl -fsS "$APP/health"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: device-pages
+          path: device-*.png
+          if-no-files-found: ignore
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail=80 api caddy web; tail -60 agent.log || true
