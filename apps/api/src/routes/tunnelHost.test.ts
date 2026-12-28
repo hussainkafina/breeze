@@ -92,11 +92,11 @@ async function enter(context: 'frame' | 'tab' = 'frame'): Promise<string> {
   if (!m) throw new Error(`no proxy cookie in ${cookie}`);
   return m[1]!;
 }
-function expectBaseHeaders(res: Response, ancestor: string | null = ANCESTOR) {
+function expectBaseHeaders(res: Response, ancestor: string | null = ANCESTOR, referrerPolicy = 'no-referrer') {
   expect(res.headers.get('content-security-policy')).toBe(ancestor ? `frame-ancestors ${ancestor} 'self'` : "frame-ancestors 'none'");
   expect(res.headers.get('cache-control')).toBe('no-store');
   expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-  expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+  expect(res.headers.get('referrer-policy')).toBe(referrerPolicy);
 }
 
 beforeEach(() => {
@@ -299,17 +299,17 @@ describe('/__bz/ping and reserved paths', () => {
 describe('proxied requests', () => {
   it('runs every gate, forwards the unmodified device path, and refreshes the cookie', async () => {
     const cookie = await enter();
-    const res = await req('/cgi-bin/status.cgi?x=1', sameOrigin(cookie, { authorization: 'Bearer app', referer: `${ANCESTOR}/devices` }));
+    const res = await req('/cgi-bin/status.cgi?x=1', sameOrigin(cookie, { authorization: 'Bearer device', referer: `${ANCESTOR}/devices` }));
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('device-ok');
     const payload = sendCommandMock.mock.calls[0]![1].payload;
     expect(payload.path).toBe('/cgi-bin/status.cgi?x=1');
     expect(payload.headers.cookie).toBeUndefined();
-    expect(payload.headers.authorization).toBeUndefined();
+    expect(payload.headers.authorization).toEqual(['Bearer device']);
     expect(payload.headers.referer).toBeUndefined();
     expect(sendCommandMock.mock.calls[0]![0]).toBe(AGENT_ID);
     expect(res.headers.get('set-cookie')).toMatch(/^__Host-bzt=.*Partitioned/);
-    expectBaseHeaders(res);
+    expectBaseHeaders(res, ANCESTOR, 'same-origin');
     expect(authorizeContinuationMock).toHaveBeenCalledWith(expect.objectContaining({ sessionId: TUNNEL_ID, userId: USER_ID }), expect.any(Array));
   });
 
@@ -463,7 +463,7 @@ describe('proxied requests', () => {
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
     expect(res.headers.get('x-frame-options')).toBeNull();
     expect(res.headers.get('service-worker-allowed')).toBeNull();
-    expectBaseHeaders(res);
+    expectBaseHeaders(res, ANCESTOR, 'same-origin');
   });
 
   it('rewrites only absolute device URLs in HTML and never injects <base>', async () => {
@@ -492,7 +492,7 @@ describe('proxied requests', () => {
     expect(res.headers.get('x-breeze-tunnel-rewrite')).toBe('skipped; reason=size');
     expect(oversizeMetricMock).toHaveBeenCalledWith('host', 'passthrough');
     expect(metricMock).toHaveBeenCalledWith('host', 'proxied');
-    expectBaseHeaders(res);
+    expectBaseHeaders(res, ANCESTOR, 'same-origin');
     warn.mockRestore();
   });
 

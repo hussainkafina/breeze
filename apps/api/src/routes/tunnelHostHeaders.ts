@@ -7,7 +7,7 @@
  * by the proxy's policy.
  */
 import type { TunnelCookieContext } from '../config/tunnelOrigin';
-import { HOP_BY_HOP, collectForwardableHeaders } from './tunnelHttpCore';
+import { HOP_BY_HOP } from './tunnelHttpCore';
 import { rewriteTunnelUrl } from './tunnelHttpRewrite';
 import { applyHostModeBaseHeaders, hostModeCsp } from '../services/tunnelHostBaseHeaders';
 import { isReservedTunnelPath } from './tunnelHostAdmission';
@@ -76,22 +76,41 @@ export function rewriteHostModeReferer(referer: string | undefined, opts: { tunn
   return `${new URL(opts.targetOrigin).origin}${url.pathname}${url.search}`;
 }
 
+// Request headers that are not the device page's own: added by the browser about
+// the tunnel origin (`sec-*`), by the edge and Caddy about the operator's
+// connection, or decided here. `accept-encoding` stays between the agent and
+// the device, whose answer may have to be rewritten.
+const WITHHELD_REQUEST_HEADERS: ReadonlySet<string> = new Set([
+  'cookie', 'origin', 'referer', 'accept-encoding',
+  'forwarded', 'via', 'x-real-ip', 'x-client-ip', 'true-client-ip', 'cdn-loop', 'x-request-id',
+  'traceparent', 'tracestate', 'baggage', 'sentry-trace',
+]);
+const WITHHELD_REQUEST_HEADER_PREFIXES = ['sec-', 'x-forwarded-', 'x-breeze-', 'cf-'];
+
+function isWithheldRequestHeader(name: string): boolean {
+  return HOP_BY_HOP.has(name)
+    || WITHHELD_REQUEST_HEADERS.has(name)
+    || WITHHELD_REQUEST_HEADER_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 /**
- * Headers forwarded to the device. Starts from the shared allowlist (never
- * `cookie`, `authorization`, `referer`, `origin` or any forwarding header),
- * then adds the device's own cookies and, only when the request's `Origin` /
- * `Referer` name this tunnel's own origin, those headers rewritten to the
- * device's origin, so device-side CSRF checks pass. The app origin is never
- * forwarded. The proxy's response policy is `no-referrer`, so a `Referer`
- * normally arrives only when the device page overrides it (a referrer meta
- * tag or element `referrerpolicy`) or an operator relaxes it at the edge
- * (#11458).
+ * Headers forwarded to the device. Unlike path mode, the page lives on its own
+ * origin and holds no Breeze credential besides the proxy's cookies, so what
+ * its scripts set (`Authorization`, `X-Requested-With`, CSRF token headers) is
+ * the device's and is passed on: many device UIs treat a request without them
+ * as signed out. Then come the device's own cookies and, only when the
+ * request's `Origin` / `Referer` name this tunnel's own origin, those headers
+ * rewritten to the device's origin, so device-side CSRF checks pass (#11458).
+ * The app origin is never forwarded.
  */
 export function buildHostModeUpstreamHeaders(
   reqHeaders: Record<string, string>,
   opts: { tunnelOrigin: string; targetOrigin: string },
 ): Record<string, string[]> {
-  const headers = collectForwardableHeaders(reqHeaders);
+  const headers: Record<string, string[]> = {};
+  for (const [name, value] of Object.entries(reqHeaders)) {
+    if (!isWithheldRequestHeader(name.toLowerCase())) headers[name] = [value];
+  }
   const cookies = stripProxyCookies(reqHeaders['cookie'] ?? '');
   if (cookies) headers['cookie'] = [cookies];
   if (reqHeaders['origin'] === opts.tunnelOrigin) headers['origin'] = [new URL(opts.targetOrigin).origin];
@@ -135,6 +154,8 @@ export function buildHostModeResponseHeaders(
     for (const v of values) headers.append(k, v);
   }
   headers.set('content-security-policy', hostModeCsp(opts.frameAncestor));
+  // The device page may name itself to the device, and nothing to anyone else.
+  headers.set('referrer-policy', 'same-origin');
   applyHostModeBaseHeaders(headers, opts.frameAncestor);
   return { headers, contentType };
 }

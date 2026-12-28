@@ -12,13 +12,14 @@ export function hostModeCsp(frameAncestor: string | null): string {
 
 /**
  * Keeps a CSP the handler already set (the enter page's nonce CSP carries its
- * own frame-ancestors); everything else is forced.
+ * own frame-ancestors) and the referrer policy of a device page; everything
+ * else is forced.
  */
 export function applyHostModeBaseHeaders(headers: Headers, frameAncestor: string | null): void {
   if (!headers.has('content-security-policy')) headers.set('content-security-policy', hostModeCsp(frameAncestor));
   headers.set('cache-control', 'no-store');
   headers.set('x-content-type-options', 'nosniff');
-  headers.set('referrer-policy', 'no-referrer');
+  if (!headers.has('referrer-policy')) headers.set('referrer-policy', 'no-referrer');
 }
 
 /**

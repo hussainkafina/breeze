@@ -18,7 +18,7 @@ permissions:
 
 env:
   VERSION: 0.133.0
-  TAG: 0.133.0-ssh1
+  TAG: 0.133.0-ssh2
   OFFICIAL_API: ghcr.io/lanternops/breeze/api@sha256:2ee97c3b6d121193533c1d8ea343e6489e8efe9d72ee511268713b9c7220a3b8
   OFFICIAL_WEB: ghcr.io/lanternops/breeze/web@sha256:261d23aa0c81ef9dc6fc69ed5131d0ae690a8897ec0decc9d88ec780d4387d20
 
@@ -211,4 +211,4 @@ jobs:
           gh release delete "ssh-console-$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
           gh release create "ssh-console-$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Breeze $VERSION with SSH console" \
-            --notes "Unofficial build of Breeze $VERSION with the SSH console. Built from $GITHUB_SHA." ./*
+            --notes "Unofficial build of Breeze $VERSION with the SSH console and device web pages that keep their login. Built from $GITHUB_SHA." ./*

@@ -69,7 +69,7 @@ describe('device Set-Cookie (spec §5)', () => {
 });
 
 describe('upstream request headers', () => {
-  it('strips proxy cookies (any case), keeps device cookies, never forwards credentials or a foreign Referer', () => {
+  it('strips proxy cookies (any case), keeps device cookies, never forwards a foreign Referer or what the edge added', () => {
     expect(stripProxyCookies('__Host-bzt=x; SID=1; __Host-bzt-top=y; __Host-dev=2')).toBe('SID=1; __Host-dev=2');
     expect(stripProxyCookies('__HOST-BZT=x;__host-bzt-TOP=y; __Host-bzt; a=b')).toBe('a=b');
     expect(stripProxyCookies('__Host-bzt=x')).toBe('');
@@ -77,16 +77,26 @@ describe('upstream request headers', () => {
       {
         accept: '*/*',
         cookie: '__Host-bzt=x; SID=1',
-        authorization: 'Bearer t',
         referer: `${ANCESTOR}/devices`,
         'proxy-authorization': 'Basic x',
-        'x-api-key': 'k',
+        host: 'x.tunnel.test',
+        'accept-encoding': 'gzip, br',
+        'sec-fetch-site': 'same-origin',
         'x-forwarded-for': '203.0.113.7',
+        'X-Real-IP': '203.0.113.7',
+        'cf-connecting-ip': '203.0.113.7',
         'x-breeze-tunnel-site': '1',
       },
       { tunnelOrigin: TUNNEL_ORIGIN, targetOrigin: TARGET },
     );
     expect(headers).toEqual({ accept: ['*/*'], cookie: ['SID=1'] });
+  });
+
+  it('passes on the headers a device page sets on its own requests', () => {
+    const own = { authorization: 'Bearer device', 'x-requested-with': 'XMLHttpRequest', 'X-CSRF-Token': 'c', 'content-type': 'application/json' };
+    expect(buildHostModeUpstreamHeaders(own, { tunnelOrigin: TUNNEL_ORIGIN, targetOrigin: TARGET })).toEqual(
+      Object.fromEntries(Object.entries(own).map(([name, value]) => [name, [value]])),
+    );
   });
 
   it('sends no Cookie header when only proxy cookies were present', () => {
@@ -177,7 +187,7 @@ describe('response headers (spec §6)', () => {
     expect(headers.get('content-security-policy-report-only')).toBeNull();
     expect(headers.get('cache-control')).toBe('no-store');
     expect(headers.get('x-content-type-options')).toBe('nosniff');
-    expect(headers.get('referrer-policy')).toBe('no-referrer');
+    expect(headers.get('referrer-policy')).toBe('same-origin');
     expect(headers.get('access-control-allow-origin')).toBeNull();
     expect(headers.get('access-control-allow-credentials')).toBeNull();
     expect(headers.get('x-frame-options')).toBeNull();
