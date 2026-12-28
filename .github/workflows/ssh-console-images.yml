@@ -140,8 +140,6 @@ jobs:
               ports: ['4321:4321']
             coturn:
               profiles: [disabled]
-            portal:
-              profiles: [disabled]
           EOF
       - name: Official 0.133.0
         run: |
