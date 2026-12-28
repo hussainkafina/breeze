@@ -9,6 +9,12 @@ const browser = await chromium.launch({
   args: ['--host-resolver-rules=MAP *.duckdns.org 127.0.0.1, MAP rmm.breeze-rehearsal.com 127.0.0.1'],
 });
 const context = await browser.newContext({ ignoreHTTPSErrors: true });
+// The welcome dialogs of a new installation.
+await context.addInitScript(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('.dialog-backdrop { display: none !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+});
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
