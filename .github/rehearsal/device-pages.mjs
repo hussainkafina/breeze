@@ -17,20 +17,21 @@ await context.addInitScript(() => {
 });
 const page = await context.newPage();
 const errors = [];
-page.on('pageerror', (error) => errors.push(error.message));
-page.on('console', (message) => console.log('chrome:', message.text().slice(0, 300)));
+context.on('weberror', (error) => errors.push(error.error().message));
+context.on('console', (message) => console.log('chrome:', message.text().slice(0, 300)));
 
 async function connect() {
   await page.goto(`${APP}/devices/network/${ASSET_ID}`);
   await page.getByTestId('network-detail-port-proxy-4444').click();
   await page.getByTestId('proxy-popover-scheme-select').selectOption('https');
   await page.getByTestId('proxy-popover-allow-self-signed').check();
-  await page.getByTestId('proxy-popover-connect').click();
-  const frame = page.getByTestId('network-proxy-frame');
+  // Breeze opens the device in a new tab.
+  const [proxy] = await Promise.all([context.waitForEvent('page'), page.getByTestId('proxy-popover-connect').click()]);
+  const frame = proxy.getByTestId('network-proxy-frame');
   await frame.waitFor();
   const got = await frame.getAttribute('data-proxy-mode');
   if (got !== mode) throw new Error(`the page came in ${got} mode`);
-  return page.frameLocator('[data-testid="network-proxy-frame"]');
+  return { proxy, frame: proxy.frameLocator('[data-testid="network-proxy-frame"]') };
 }
 const signIn = async (where) => {
   await where.locator('#login').click();
@@ -44,7 +45,7 @@ try {
   await page.getByTestId('login-submit').click();
   await page.waitForURL((url) => !url.pathname.startsWith('/login'));
 
-  const frame = await connect();
+  const { frame } = await connect();
   if (mode === 'path') {
     // How it is today: the login stops at the blocked storage.
     await frame.locator('#login').click();
@@ -54,12 +55,15 @@ try {
   } else {
     await signIn(frame);
     console.log('host mode: signed in inside Breeze');
-    await connect();
-    const [tab] = await Promise.all([context.waitForEvent('page'), page.getByTestId('proxy-open-new-tab').click()]);
+    const { proxy } = await connect();
+    const [tab] = await Promise.all([context.waitForEvent('page'), proxy.getByTestId('proxy-open-new-tab').click()]);
     await signIn(tab);
     console.log('host mode: signed in in a new tab', new URL(tab.url()).hostname);
   }
 } finally {
-  await page.screenshot({ path: `device-${mode}.png` });
+  for (const [i, tab] of context.pages().entries()) {
+    console.log(i, new URL(tab.url()).pathname, (await tab.locator('body').innerText()).slice(0, 300));
+    await tab.screenshot({ path: `device-${mode}-${i}.png` });
+  }
   await browser.close();
 }
