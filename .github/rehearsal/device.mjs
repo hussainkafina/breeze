@@ -19,8 +19,8 @@ createServer({ cert: readFileSync('/c/cert.pem'), key: readFileSync('/c/key.pem'
     return res.writeHead(200, { 'Set-Cookie': 'JSESSIONID=abc; Path=/; HttpOnly; Secure', 'Content-Type': 'application/json' }).end('{}');
   }
   if (req.url === '/home') {
-    const signedIn = /JSESSIONID=abc/.test(req.headers.cookie ?? '') && /lang=en/.test(req.headers.cookie ?? '');
-    return html(signedIn ? `<p id="who"></p><script>document.getElementById('who').textContent = 'signed in as ' + sessionStorage.getItem('user')</script>` : '<p>no session</p>');
+    const cookies = req.headers.cookie ?? '';
+    return html(/JSESSIONID=abc/.test(cookies) ? `<p id="who"></p><script>document.getElementById('who').textContent = 'signed in as ' + sessionStorage.getItem('user')</script><p>script cookie: ${/lang=en/.test(cookies) ? 'kept' : 'blocked'}</p>` : '<p>no session</p>');
   }
   return html('<button id="login">Login</button><script src="/login.js"></script>');
 }).listen(4444);

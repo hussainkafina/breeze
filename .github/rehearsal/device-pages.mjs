@@ -36,6 +36,7 @@ async function connect() {
 const signIn = async (where) => {
   await where.locator('#login').click();
   await where.getByText('signed in as admin').waitFor();
+  return where.getByText('script cookie:').innerText();
 };
 
 try {
@@ -53,12 +54,13 @@ try {
     if (!errors.some((e) => e.includes('sessionStorage'))) throw new Error(`the known fault did not show: ${errors}`);
     console.log('path mode: the login fails as reported');
   } else {
-    await signIn(frame);
-    console.log('host mode: signed in inside Breeze');
+    // Chrome keeps cookies that the device's scripts set out of a frame of another site.
+    console.log('host mode: signed in inside Breeze;', await signIn(frame));
     const { proxy } = await connect();
     const [tab] = await Promise.all([context.waitForEvent('page'), proxy.getByTestId('proxy-open-new-tab').click()]);
-    await signIn(tab);
-    console.log('host mode: signed in in a new tab', new URL(tab.url()).hostname);
+    const cookie = await signIn(tab);
+    console.log('host mode: signed in in a new tab;', cookie, new URL(tab.url()).hostname);
+    if (!cookie.endsWith('kept')) throw new Error('the tab lost a cookie of the device');
   }
 } finally {
   for (const [i, tab] of context.pages().entries()) {

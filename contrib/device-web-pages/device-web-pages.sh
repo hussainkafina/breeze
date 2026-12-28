@@ -79,7 +79,7 @@ on() {
   acme --install-cert -d "*.$suffix" --ecc --fullchain-file /acme.sh/out/cert.pem --key-file /acme.sh/out/key.pem
   unset DuckDNS_Token
   install_cert
-  docker compose exec -T -e "TUNNEL_SITE_ADDRESS=*.$suffix, *.*.$suffix" -e "TUNNEL_HOST_SUFFIX=$suffix" \
+  docker compose exec -T -e "TUNNEL_SITE_ADDRESS=*.$suffix" -e "TUNNEL_HOST_SUFFIX=$suffix" \
     -e 'TUNNEL_TLS_DIRECTIVE=tls /data/tunnel/cert.pem /data/tunnel/key.pem' \
     caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null || die 'Caddy does not accept the certificate. Nothing was changed in Breeze.'
 
@@ -90,7 +90,7 @@ on() {
   cat >> .env <<SETTINGS
 $BEGIN
 TUNNEL_ORIGIN_TEMPLATE=https://{id}.$suffix
-TUNNEL_SITE_ADDRESS="*.$suffix, *.*.$suffix"
+TUNNEL_SITE_ADDRESS="*.$suffix"
 TUNNEL_HOST_SUFFIX=$suffix
 TUNNEL_TLS_DIRECTIVE="tls /data/tunnel/cert.pem /data/tunnel/key.pem"
 $END
