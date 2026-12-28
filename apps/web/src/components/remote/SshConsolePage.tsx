@@ -190,7 +190,7 @@ export default function SshConsolePage({ assetId, initialPort }: { assetId: stri
         friendly,
       });
       if (isStale()) return;
-      const { ticket, slotUrl } = await runAction<{ ticket: string; slotUrl?: unknown }>({
+      const { ticket: { ticket, slotUrl } } = await runAction<{ ticket: { ticket: string; slotUrl?: unknown } }>({
         request: () => fetchWithAuth(`/tunnels/${tunnel.id}/ws-ticket`, { method: 'POST' }),
         errorFallback: stableT('sshConsolePage.errors.start'),
         friendly,

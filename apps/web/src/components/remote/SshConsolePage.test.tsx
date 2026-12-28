@@ -81,7 +81,7 @@ describe('SshConsolePage', () => {
     vi.stubGlobal('WebSocket', FakeSocket);
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     vi.mocked(fetchWithAuth).mockReset().mockImplementation(async (path) =>
-      String(path).endsWith('/ws-ticket') ? json({ ticket: 'T 1' }) : json({ tunnel: { id: 'tun-1' } }, 201));
+      String(path).endsWith('/ws-ticket') ? json({ ticket: { ticket: 'T 1', expiresInSeconds: 60 } }) : json({ tunnel: { id: 'tun-1' } }, 201));
   });
   afterEach(() => vi.unstubAllGlobals());
 
