@@ -381,6 +381,42 @@
     "tunnelDetails": "Detalhes do túnel",
     "tunnelId": "ID do túnel"
   },
+  "sshConsolePage": {
+    "title": "Console SSH",
+    "username": "Nome de usuário",
+    "password": "Senha",
+    "passwordHint": "Usada apenas neste acesso. O Breeze não a salva.",
+    "port": "Porta",
+    "legacy": "Permitir criptografia antiga",
+    "legacyHint": "Para switches e roteadores antigos que recusam a criptografia moderna. É menos seguro.",
+    "connecting": "Conectando...",
+    "connectAgain": "Conectar novamente",
+    "disconnect": "Desconectar",
+    "hostKey": {
+      "newTitle": "Verifique a identidade deste dispositivo",
+      "newBody": "Você está se conectando a este dispositivo por este navegador pela primeira vez. Se puder, compare a impressão digital com a do dispositivo.",
+      "changedTitle": "A identidade deste dispositivo mudou",
+      "changedBody": "A impressão digital não é a que você aceitou antes. O dispositivo pode ter sido redefinido ou substituído, ou outra coisa pode estar respondendo no endereço dele. Continue somente se souber o motivo.",
+      "accept": "Confiar e continuar"
+    },
+    "errors": {
+      "start": "Não foi possível iniciar a sessão SSH.",
+      "terminal": "Não foi possível carregar o terminal."
+    },
+    "end": {
+      "closed": "A sessão foi encerrada.",
+      "auth_failed": "O dispositivo recusou o nome de usuário ou a senha.",
+      "host_key_refused": "A conexão foi cancelada.",
+      "no_common_algorithm": "O dispositivo oferece apenas criptografia antiga. Marque \"Permitir criptografia antiga\" e tente novamente.",
+      "no_answer": "O dispositivo não respondeu nesta porta. Ele pode estar desligado, ou o SSH pode estar desativado nele.",
+      "login_timeout": "O acesso demorou demais.",
+      "idle": "A sessão foi fechada porque nada foi digitado por 30 minutos.",
+      "connection_failed": "A conexão com o dispositivo falhou.",
+      "agent_offline": "O computador ponte ficou offline.",
+      "access_ended": "Seu acesso a esta sessão terminou.",
+      "connection_lost": "A conexão com o Breeze foi perdida."
+    }
+  },
   "registryEditor": {
     "copyPath": "Copiar caminho",
     "data": "Dados",

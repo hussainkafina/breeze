@@ -3798,6 +3798,7 @@
     "networkDevice": "Network Device",
     "notConfigured": "Not configured",
     "notLinked": "Not linked to a managed device yet.",
+    "openSsh": "Open SSH",
     "openWebUi": "Open Web UI",
     "ports": {
       "insecure": "Unencrypted",

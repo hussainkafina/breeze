@@ -22,7 +22,7 @@ import {
   isDesktopSessionOwnedByAgent,
   settleDesktopStreamStart,
 } from './desktopWs';
-import { handleTunnelDataFromAgent, isTunnelOwnedByAgent, registerTunnelOwnership } from './tunnelWs';
+import { failSshConsole, handleTunnelDataFromAgent, isSshConsoleOfAgent, isTunnelOwnedByAgent, registerTunnelOwnership, settleSshData } from './tunnelWs';
 import {
   noteTunnelAgentDisconnected,
   noteTunnelAgentReconnected,
@@ -1973,6 +1973,7 @@ export async function processOrphanedCommandResult(
           );
           return;
         }
+        failSshConsole(tunnelId, agentId, result.error || result.stderr);
         releaseTunnelRelayState(tunnelId);
         await revokeViewerSession(tunnelId);
         console.warn(`[AgentWs] Tunnel ${tunnelId} open failed: ${result.error || result.stderr}`);
@@ -1991,6 +1992,8 @@ export async function processOrphanedCommandResult(
           // Register ownership so agent binary frames are accepted
           // and early data can be buffered before the browser connects.
           registerTunnelOwnership(tunnelId, agentId, updated.deviceId);
+        } else if (isSshConsoleOfAgent(tunnelId, agentId)) {
+          // Its row is active already: the browser attaches before the open is sent (routes/tunnelSsh.ts).
         } else {
           console.warn(
             `[AgentWs] Rejected tunnel ${tunnelId} open success from agent ${agentId}: ` +
@@ -2006,6 +2009,9 @@ export async function processOrphanedCommandResult(
 
   // Tunnel close/data command results are fire-and-forget.
   if (result.commandId.startsWith('tun-close-') || result.commandId.startsWith('tun-data-')) {
+    if (result.commandId.startsWith('tun-data-')) {
+      settleSshData(result.commandId, agentId, result.status === 'completed' ? undefined : result.error || result.stderr || 'The agent refused the data');
+    }
     return;
   }
 
@@ -2025,6 +2031,7 @@ export async function processOrphanedCommandResult(
         );
         return;
       }
+      failSshConsole(tunnelId, agentId, result.error);
       releaseTunnelRelayState(tunnelId);
       await revokeViewerSession(tunnelId);
       console.log(`[AgentWs] Tunnel ${tunnelId} closed by agent${result.error ? ': ' + result.error : ''}`);

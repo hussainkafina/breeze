@@ -667,6 +667,35 @@ describe('POST /tunnels/proxy-connect', () => {
     expect(db.insert).not.toHaveBeenCalled();
   });
 
+  it('POST /ssh-connect makes a pending ssh session the same way, and leaves the open to the login', async () => {
+    vi.mocked(db.select)
+      .mockReturnValueOnce(makeSelectChain([onlineDevice]) as any)
+      .mockReturnValueOnce(makeSelectChain([assetRow]) as any)
+      .mockReturnValueOnce(makeSelectChain([]) as any)
+      .mockReturnValueOnce(makeSelectChain([]) as any);
+    const ruleInsert = makeInsertChain([{ ...newRule, pattern: '10.0.5.20/32:22' }]);
+    const sessionInsert = makeInsertChain([{ ...proxySessionRow, type: 'ssh', targetPort: 22, scheme: null }]);
+    vi.mocked(db.insert)
+      .mockReturnValueOnce(ruleInsert as any)
+      .mockReturnValueOnce(makeAuditAwareInsertChain([]) as any)
+      .mockReturnValueOnce(sessionInsert as any)
+      .mockReturnValueOnce(makeAuditAwareInsertChain([]) as any);
+
+    const res = await app.request('/tunnels/ssh-connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: DEVICE_ID, discoveredAssetId: ASSET_ID, port: 22 }),
+    });
+
+    expect(res.status).toBe(201);
+    expect(ruleInsert.values).toHaveBeenCalledWith(expect.objectContaining({ pattern: '10.0.5.20/32:22' }));
+    expect(sessionInsert.values).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'ssh', status: 'pending', targetHost: '10.0.5.20', targetPort: 22, scheme: null, skipTlsVerify: false,
+    }));
+    expect(checkRemoteAccess).toHaveBeenCalledWith(DEVICE_ID, 'proxy');
+    expect(sendCommandToAgent).not.toHaveBeenCalled();
+  });
+
   it('creates exactly one allowlist rule across two identical calls (idempotency); the rule has a single-port pattern + correct siteId/discoveredAssetId', async () => {
     vi.mocked(db.select)
       // --- Call 1: no existing rule, gets created ---

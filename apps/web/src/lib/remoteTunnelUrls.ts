@@ -11,3 +11,7 @@ export function buildRemoteProxyPageUrl(tunnelId: string, target: string, assetI
   const query = params.length > 0 ? `?${params.join('&')}` : '';
   return `/remote/proxy/${encodeURIComponent(tunnelId)}${query}`;
 }
+
+export function buildRemoteSshPageUrl(assetId: string, port: number): string {
+  return `/remote/ssh/${encodeURIComponent(assetId)}?port=${port}`;
+}

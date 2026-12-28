@@ -175,6 +175,12 @@ const proxyConnectSchema = z.object({
   skipTlsVerify: z.boolean(),
 });
 
+const sshConnectSchema = z.object({
+  deviceId: z.string().guid(),
+  discoveredAssetId: z.string().guid(),
+  port: z.number().int().min(1).max(65535),
+});
+
 // --- Helpers ---
 
 // Resolve the org a request acts on, from auth scope + an optional `?orgId=`.
@@ -557,187 +563,214 @@ tunnelRoutes.post(
   requireMfa(),
   zValidator('json', proxyConnectSchema),
   async (c) => {
-    const auth = c.get('auth') as AuthContext;
-    const perms = c.get('permissions') as UserPermissions | undefined;
     const body = c.req.valid('json');
-    const sourceIp = getClientIp(c);
-
-    const device = await getDeviceForTunnel(c, body.deviceId, auth);
-    if (device === 'SITE_ACCESS_DENIED') {
-      return c.json({ error: 'Access to this site denied' }, 403);
-    }
-    if (!device) {
-      return c.json({ error: 'Device not found or access denied' }, 404);
-    }
-
-    if (device.status !== 'online') {
-      return c.json({ error: 'Device is not online' }, 400);
-    }
-
-    if (!device.agentId || !isAgentConnected(device.agentId)) {
-      return c.json({ error: 'Agent is not connected' }, 400);
-    }
-
-    // Remote access policy enforcement (mirrors POST /tunnels).
-    const policyCheck = await checkRemoteAccess(body.deviceId, 'proxy');
-    if (!policyCheck.allowed) {
-      return c.json({
-        error: policyCheck.reason,
-        // A parked device carries its own code (DEVICE_PENDING_ASSIGNMENT).
-        code: policyCheck.code ?? 'REMOTE_ACCESS_POLICY_DENIED',
-        capability: 'proxy',
-        policyName: policyCheck.policyName,
-      }, 403);
-    }
-
-    // Resolve the discovered asset, org-checked against the bridge device's
-    // org (the same boundary getDeviceForTunnel already enforced above).
-    const [asset] = await db
-      .select()
-      .from(discoveredAssets)
-      .where(and(eq(discoveredAssets.id, body.discoveredAssetId), eq(discoveredAssets.orgId, device.orgId)))
-      .limit(1);
-    if (!asset) {
-      return c.json({ error: 'Discovered asset not found or access denied' }, 404);
-    }
-
-    if (!canManageAllowlistAtSite(perms, asset.siteId ?? null)) {
-      return c.json({ error: 'Access to this site denied' }, 403);
-    }
-    if ((asset.siteId ?? null) !== (device.siteId ?? null)) {
-      return c.json({ error: 'Discovered asset is not at the bridge device site' }, 403);
-    }
-
-    // #5213: ip_address is nullable now (manual website / DNS-only assets).
-    // String(null) is the literal "null", which would sail past isTargetBlocked
-    // below and reach the agent as a garbage target rather than failing loudly.
-    if (!asset.ipAddress) {
-      return c.json({ error: 'This asset has no IP address; a tunnel needs one' }, 400);
-    }
-    const ip = String(asset.ipAddress);
-    const siteId = asset.siteId;
-
-    // Source IP + blocked-CIDR checks mirror POST /tunnels' non-VNC path.
-    if (!(await isSourceIpAllowed(sourceIp, device.orgId, device.siteId ?? null))) {
-      return c.json({ error: 'Source IP not permitted' }, 403);
-    }
-
-    const blockResult = isTargetBlocked(ip, body.port, false);
-    if (blockResult.blocked) {
-      return c.json({ error: `Target blocked: ${blockResult.reason}` }, 403);
-    }
-
-    // Ensure a single-port destination rule for this asset:port. Look the rule
-    // up first — a repeat Connect (the common case) must not raise at all —
-    // then insert inside a savepoint so a concurrent first-Connect losing the
-    // race is contained instead of aborting the request transaction, and
-    // re-select the winner's row by the same key (index: org_id, direction,
-    // pattern, COALESCE(site_id, nil) — exactly one match). Sidesteps fighting
-    // Drizzle's .onConflict API against an expression index.
-    const pattern = `${ip}/${isIP(ip) === 6 ? 128 : 32}:${body.port}`;
-    const ruleKey = and(
-      eq(tunnelAllowlists.orgId, device.orgId),
-      eq(tunnelAllowlists.direction, 'destination'),
-      eq(tunnelAllowlists.pattern, pattern),
-      siteId ? eq(tunnelAllowlists.siteId, siteId) : isNull(tunnelAllowlists.siteId),
-    );
-    const findRule = async () => {
-      const [existing] = await db.select().from(tunnelAllowlists).where(ruleKey).limit(1);
-      return existing;
-    };
-
-    let rule = await findRule();
-    let ruleCreated = false;
-    if (!rule) {
-      rule = await insertAllowlistRuleUnlessDuplicate({
-        orgId: device.orgId,
-        siteId: siteId || null,
-        direction: 'destination',
-        pattern,
-        source: 'discovery',
-        discoveredAssetId: asset.id,
-        createdBy: auth.user.id,
-      });
-      ruleCreated = rule !== undefined;
-      if (!rule) rule = await findRule();
-    }
-
-    if (!rule) {
-      // Unreachable in practice — a unique-violation guarantees a matching row
-      // under the same key. Guard against a null deref if it somehow isn't.
-      return c.json({ error: 'Failed to resolve allowlist rule' }, 500);
-    }
-
-    // An admin explicitly disabled this target — Connect must never silently
-    // re-enable it.
-    if (!rule.enabled) {
-      return c.json({
-        error: 'This target has been disabled by an administrator',
-        code: 'PROXY_TARGET_DISABLED',
-      }, 403);
-    }
-
-    if (ruleCreated) {
-      await logTunnelAudit(
-        'tunnel.allowlist.create',
-        'tunnel_allowlist',
-        rule.id,
-        auth.user.id,
-        device.orgId,
-        { direction: 'destination', pattern, siteId: siteId || null, discoveredAssetId: asset.id, via: 'proxy_connect' },
-        sourceIp,
-      );
-    }
-
-    // skipTlsVerify is only meaningful for https (mirrors POST /tunnels).
-    const skipTlsVerify = body.scheme === 'https' ? body.skipTlsVerify : false;
-
-    // Create session record — same row shape as the proxy branch of
-    // POST /tunnels. tunnel_open is never sent for type:'proxy' (see above):
-    // the raw TCP socket it opens is unused on the HTTP-proxy path.
-    let session: typeof tunnelSessions.$inferSelect;
-    try {
-      session = await createRemoteSession('tunnel', {
-        deviceId: device.id,
-        userId: auth.user.id,
-        orgId: device.orgId,
-        type: 'proxy',
-        status: 'pending',
-        targetHost: ip,
-        targetPort: body.port,
-        scheme: body.scheme,
-        skipTlsVerify,
-        sourceIp,
-      });
-    } catch (e) {
-      if (e instanceof RemoteSessionDeniedError) {
-        return c.json(trustDenyBody({ allow: false, code: e.code, capability: 'remote_control', reason: e.reason }, false), 403);
-      }
-      throw e;
-    }
-
-    await logTunnelAudit(
-      'tunnel.open',
-      'tunnel_session',
-      session!.id,
-      auth.user.id,
-      device.orgId,
-      {
-        deviceId: device.id,
-        type: 'proxy',
-        targetHost: ip,
-        targetPort: body.port,
-        scheme: body.scheme,
-        skipTlsVerify,
-        via: 'proxy_connect',
-        discoveredAssetId: asset.id,
-      },
-      sourceIp,
-    );
-
-    return c.json({ tunnel: session }, 201);
+    return connectToDiscoveredAsset(c, body, {
+      type: 'proxy',
+      scheme: body.scheme,
+      // Only meaningful for https (mirrors POST /tunnels).
+      skipTlsVerify: body.scheme === 'https' ? body.skipTlsVerify : false,
+    });
   }
 );
+
+// POST /tunnels/ssh-connect — the same for an SSH console on a discovered
+// asset. It takes the same grants, policy capability (`proxy`) and allowlist as
+// the web UI of the asset: both reach one port of one address on the agent's
+// network. The answer is a session to attach to over /tunnel-ws; the login goes
+// over that socket, never through this request.
+tunnelRoutes.post(
+  '/ssh-connect',
+  requireScope('organization', 'partner', 'system'),
+  requirePermission(PERMISSIONS.DEVICES_EXECUTE.resource, PERMISSIONS.DEVICES_EXECUTE.action),
+  requirePermission(PERMISSIONS.REMOTE_ACCESS.resource, PERMISSIONS.REMOTE_ACCESS.action),
+  requireMfa(),
+  zValidator('json', sshConnectSchema),
+  async (c) => connectToDiscoveredAsset(c, c.req.valid('json'), { type: 'ssh', scheme: null, skipTlsVerify: false }),
+);
+
+async function connectToDiscoveredAsset(
+  c: Context,
+  body: { deviceId: string; discoveredAssetId: string; port: number },
+  target: { type: 'proxy'; scheme: 'http' | 'https'; skipTlsVerify: boolean } | { type: 'ssh'; scheme: null; skipTlsVerify: false },
+) {
+  const auth = c.get('auth') as AuthContext;
+  const perms = c.get('permissions') as UserPermissions | undefined;
+  const sourceIp = getClientIp(c);
+  const via = `${target.type}_connect`;
+
+  const device = await getDeviceForTunnel(c, body.deviceId, auth);
+  if (device === 'SITE_ACCESS_DENIED') {
+    return c.json({ error: 'Access to this site denied' }, 403);
+  }
+  if (!device) {
+    return c.json({ error: 'Device not found or access denied' }, 404);
+  }
+
+  if (device.status !== 'online') {
+    return c.json({ error: 'Device is not online' }, 400);
+  }
+
+  if (!device.agentId || !isAgentConnected(device.agentId)) {
+    return c.json({ error: 'Agent is not connected' }, 400);
+  }
+
+  // Remote access policy enforcement (mirrors POST /tunnels).
+  const policyCheck = await checkRemoteAccess(body.deviceId, 'proxy');
+  if (!policyCheck.allowed) {
+    return c.json({
+      error: policyCheck.reason,
+      // A parked device carries its own code (DEVICE_PENDING_ASSIGNMENT).
+      code: policyCheck.code ?? 'REMOTE_ACCESS_POLICY_DENIED',
+      capability: 'proxy',
+      policyName: policyCheck.policyName,
+    }, 403);
+  }
+
+  // Resolve the discovered asset, org-checked against the bridge device's
+  // org (the same boundary getDeviceForTunnel already enforced above).
+  const [asset] = await db
+    .select()
+    .from(discoveredAssets)
+    .where(and(eq(discoveredAssets.id, body.discoveredAssetId), eq(discoveredAssets.orgId, device.orgId)))
+    .limit(1);
+  if (!asset) {
+    return c.json({ error: 'Discovered asset not found or access denied' }, 404);
+  }
+
+  if (!canManageAllowlistAtSite(perms, asset.siteId ?? null)) {
+    return c.json({ error: 'Access to this site denied' }, 403);
+  }
+  if ((asset.siteId ?? null) !== (device.siteId ?? null)) {
+    return c.json({ error: 'Discovered asset is not at the bridge device site' }, 403);
+  }
+
+  // #5213: ip_address is nullable now (manual website / DNS-only assets).
+  // String(null) is the literal "null", which would sail past isTargetBlocked
+  // below and reach the agent as a garbage target rather than failing loudly.
+  if (!asset.ipAddress) {
+    return c.json({ error: 'This asset has no IP address; a tunnel needs one' }, 400);
+  }
+  const ip = String(asset.ipAddress);
+  const siteId = asset.siteId;
+
+  // Source IP + blocked-CIDR checks mirror POST /tunnels' non-VNC path.
+  if (!(await isSourceIpAllowed(sourceIp, device.orgId, device.siteId ?? null))) {
+    return c.json({ error: 'Source IP not permitted' }, 403);
+  }
+
+  const blockResult = isTargetBlocked(ip, body.port, false);
+  if (blockResult.blocked) {
+    return c.json({ error: `Target blocked: ${blockResult.reason}` }, 403);
+  }
+
+  // Ensure a single-port destination rule for this asset:port. Look the rule
+  // up first — a repeat Connect (the common case) must not raise at all —
+  // then insert inside a savepoint so a concurrent first-Connect losing the
+  // race is contained instead of aborting the request transaction, and
+  // re-select the winner's row by the same key (index: org_id, direction,
+  // pattern, COALESCE(site_id, nil) — exactly one match). Sidesteps fighting
+  // Drizzle's .onConflict API against an expression index.
+  const pattern = `${ip}/${isIP(ip) === 6 ? 128 : 32}:${body.port}`;
+  const ruleKey = and(
+    eq(tunnelAllowlists.orgId, device.orgId),
+    eq(tunnelAllowlists.direction, 'destination'),
+    eq(tunnelAllowlists.pattern, pattern),
+    siteId ? eq(tunnelAllowlists.siteId, siteId) : isNull(tunnelAllowlists.siteId),
+  );
+  const findRule = async () => {
+    const [existing] = await db.select().from(tunnelAllowlists).where(ruleKey).limit(1);
+    return existing;
+  };
+
+  let rule = await findRule();
+  let ruleCreated = false;
+  if (!rule) {
+    rule = await insertAllowlistRuleUnlessDuplicate({
+      orgId: device.orgId,
+      siteId: siteId || null,
+      direction: 'destination',
+      pattern,
+      source: 'discovery',
+      discoveredAssetId: asset.id,
+      createdBy: auth.user.id,
+    });
+    ruleCreated = rule !== undefined;
+    if (!rule) rule = await findRule();
+  }
+
+  if (!rule) {
+    // Unreachable in practice — a unique-violation guarantees a matching row
+    // under the same key. Guard against a null deref if it somehow isn't.
+    return c.json({ error: 'Failed to resolve allowlist rule' }, 500);
+  }
+
+  // An admin explicitly disabled this target — Connect must never silently
+  // re-enable it.
+  if (!rule.enabled) {
+    return c.json({
+      error: 'This target has been disabled by an administrator',
+      code: 'PROXY_TARGET_DISABLED',
+    }, 403);
+  }
+
+  if (ruleCreated) {
+    await logTunnelAudit(
+      'tunnel.allowlist.create',
+      'tunnel_allowlist',
+      rule.id,
+      auth.user.id,
+      device.orgId,
+      { direction: 'destination', pattern, siteId: siteId || null, discoveredAssetId: asset.id, via },
+      sourceIp,
+    );
+  }
+
+  // Create session record — same row shape as the proxy branch of
+  // POST /tunnels. tunnel_open is not sent here: for type:'proxy' the raw TCP
+  // socket it opens is unused (see above), and an SSH console has it opened
+  // once its login arrives (routes/tunnelSsh.ts).
+  let session: typeof tunnelSessions.$inferSelect;
+  try {
+    session = await createRemoteSession('tunnel', {
+      deviceId: device.id,
+      userId: auth.user.id,
+      orgId: device.orgId,
+      type: target.type,
+      status: 'pending',
+      targetHost: ip,
+      targetPort: body.port,
+      scheme: target.scheme,
+      skipTlsVerify: target.skipTlsVerify,
+      sourceIp,
+    });
+  } catch (e) {
+    if (e instanceof RemoteSessionDeniedError) {
+      return c.json(trustDenyBody({ allow: false, code: e.code, capability: 'remote_control', reason: e.reason }, false), 403);
+    }
+    throw e;
+  }
+
+  await logTunnelAudit(
+    'tunnel.open',
+    'tunnel_session',
+    session!.id,
+    auth.user.id,
+    device.orgId,
+    {
+      deviceId: device.id,
+      type: target.type,
+      targetHost: ip,
+      targetPort: body.port,
+      scheme: target.scheme,
+      skipTlsVerify: target.skipTlsVerify,
+      via,
+      discoveredAssetId: asset.id,
+    },
+    sourceIp,
+  );
+
+  return c.json({ tunnel: session }, 201);
+}
 
 // GET /tunnels — List tunnels (org-scoped users see only their own)
 tunnelRoutes.get(
@@ -789,7 +822,9 @@ tunnelRoutes.get(
       .set({ status: 'disconnected', endedAt: now })
       .where(and(
         ...conditions,
-        eq(tunnelSessions.type, 'proxy'),
+        // An SSH console that was made and never attached to is abandoned in the
+        // same way (b); an attached one has no lastActivityAt and ends with its socket.
+        inArray(tunnelSessions.type, ['proxy', 'ssh']),
         or(
           and(eq(tunnelSessions.status, 'active'), lt(tunnelSessions.lastActivityAt, staleCutoff)),
           and(

@@ -292,6 +292,9 @@ importers:
       semver:
         specifier: ^7.8.6
         version: 7.8.6
+      ssh2:
+        specifier: ^1.17.0
+        version: 1.17.0
       ssh2-sftp-client:
         specifier: ^12.1.1
         version: 12.1.1
@@ -341,6 +344,9 @@ importers:
       '@types/semver':
         specifier: ^7.8.0
         version: 7.8.0
+      '@types/ssh2':
+        specifier: ^1.15.5
+        version: 1.15.5
       '@types/ssh2-sftp-client':
         specifier: ^9.0.6
         version: 9.0.6

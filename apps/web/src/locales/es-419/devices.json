@@ -3578,6 +3578,7 @@
     "networkDevice": "Dispositivo de red",
     "notConfigured": "No configurado",
     "notLinked": "Aún no está vinculado a un dispositivo administrado.",
+    "openSsh": "Abrir SSH",
     "openWebUi": "Abrir interfaz web",
     "ports": {
       "insecure": "Sin cifrar",

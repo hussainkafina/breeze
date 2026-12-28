@@ -381,6 +381,42 @@
     "tunnelDetails": "Tünel Detayları",
     "tunnelId": "Tünel Kimliği"
   },
+  "sshConsolePage": {
+    "title": "SSH konsolu",
+    "username": "Kullanıcı adı",
+    "password": "Parola",
+    "passwordHint": "Yalnızca bu oturum açma için kullanılır. Breeze bunu kaydetmez.",
+    "port": "Bağlantı noktası",
+    "legacy": "Eski şifrelemeye izin ver",
+    "legacyHint": "Modern şifrelemeyi reddeden eski anahtarlar ve yönlendiriciler içindir. Daha az güvenlidir.",
+    "connecting": "Bağlanıyor...",
+    "connectAgain": "Yeniden bağlan",
+    "disconnect": "Bağlantıyı kes",
+    "hostKey": {
+      "newTitle": "Bu cihazın kimliğini doğrulayın",
+      "newBody": "Bu cihaza bu tarayıcıdan ilk kez bağlanıyorsunuz. Mümkünse parmak izini cihazınkiyle karşılaştırın.",
+      "changedTitle": "Bu cihazın kimliği değişti",
+      "changedBody": "Parmak izi daha önce kabul ettiğinizle aynı değil. Cihaz sıfırlanmış veya değiştirilmiş olabilir ya da adresinde başka bir şey yanıt veriyor olabilir. Yalnızca nedenini biliyorsanız devam edin.",
+      "accept": "Güven ve devam et"
+    },
+    "errors": {
+      "start": "SSH oturumu başlatılamadı.",
+      "terminal": "Terminal yüklenemedi."
+    },
+    "end": {
+      "closed": "Oturum sona erdi.",
+      "auth_failed": "Cihaz kullanıcı adını veya parolayı reddetti.",
+      "host_key_refused": "Bağlantı iptal edildi.",
+      "no_common_algorithm": "Cihaz yalnızca eski şifreleme sunuyor. \"Eski şifrelemeye izin ver\" seçeneğini işaretleyip yeniden deneyin.",
+      "no_answer": "Cihaz bu bağlantı noktasında yanıt vermedi. Kapalı olabilir veya SSH devre dışı olabilir.",
+      "login_timeout": "Oturum açma çok uzun sürdü.",
+      "idle": "30 dakika boyunca hiçbir şey yazılmadığı için oturum kapatıldı.",
+      "connection_failed": "Cihaz bağlantısı başarısız oldu.",
+      "agent_offline": "Köprü bilgisayar çevrimdışı oldu.",
+      "access_ended": "Bu oturuma erişiminiz sona erdi.",
+      "connection_lost": "Breeze bağlantısı kesildi."
+    }
+  },
   "registryEditor": {
     "copyPath": "Yolu Kopyala",
     "data": "Veri",

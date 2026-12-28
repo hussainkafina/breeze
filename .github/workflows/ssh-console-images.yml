@@ -1,0 +1,187 @@
+name: SSH console images (0.133.0)
+
+# Builds the api and web images of this branch the way a release does, rehearses
+# the upgrade from the official 0.133.0 images and the way back on a throwaway
+# stack, and publishes the images as files of a pre-release.
+
+on:
+  push:
+    branches: [ssh-console-0.133.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: 0.133.0
+  TAG: 0.133.0-ssh1
+  OFFICIAL_API: ghcr.io/lanternops/breeze/api@sha256:2ee97c3b6d121193533c1d8ea343e6489e8efe9d72ee511268713b9c7220a3b8
+  OFFICIAL_WEB: ghcr.io/lanternops/breeze/web@sha256:261d23aa0c81ef9dc6fc69ed5131d0ae690a8897ec0decc9d88ec780d4387d20
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NODE_OPTIONS: --max-old-space-size=14336
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --build apps/api/tsconfig.tests.json
+      - run: pnpm exec astro check --minimumSeverity error
+        working-directory: apps/web
+
+  web-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
+        working-directory: apps/web
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - image: api
+            version-arg: APP_VERSION
+          - image: web
+            version-arg: PUBLIC_APP_VERSION
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: apps/${{ matrix.image }}/Dockerfile
+          platforms: linux/amd64
+          push: false
+          tags: breeze-${{ matrix.image }}:${{ env.TAG }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          build-args: ${{ matrix.version-arg }}=${{ env.VERSION }}
+          outputs: type=docker,dest=${{ runner.temp }}/breeze-${{ matrix.image }}-${{ env.TAG }}.tar
+      - run: gzip -6 "$RUNNER_TEMP"/*.tar && ls -lh "$RUNNER_TEMP"/*.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-${{ matrix.image }}
+          path: ${{ runner.temp }}/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  rehearse:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.rehearse.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - run: for f in images/*.tar.gz; do docker load -i "$f"; done
+      - name: Create .env and the override
+        run: |
+          # The settings of ci.yml's smoke test.
+          awk "/^          EOF\$/ && on {exit} on {print} /^          cat > .env <<'EOF'\$/ {on=1}" .github/workflows/ci.yml | sed 's/^          //' > .env
+          sed -i '/^BREEZE_VERSION=/d' .env
+          grep -q '^POSTGRES_PASSWORD=' .env
+          {
+            echo "BREEZE_VERSION=$VERSION"
+            echo "BREEZE_API_IMAGE_REF=$OFFICIAL_API"
+            echo "BREEZE_WEB_IMAGE_REF=$OFFICIAL_WEB"
+            echo "BREEZE_PORTAL_IMAGE_REF=ghcr.io/lanternops/breeze/portal:$VERSION"
+          } >> .env
+          cat > docker-compose.rehearse.yml <<'EOF'
+          services:
+            binaries-init:
+              image: alpine:3.24
+              entrypoint: ["sh", "-c", "mkdir -p /target/agent /target/viewer /target/helper && echo '0.133.0' > /target/VERSION"]
+            api:
+              ports: ['3001:3001']
+              environment:
+                BINARY_SOURCE: disabled
+            web:
+              ports: ['4321:4321']
+            caddy:
+              profiles: [disabled]
+            coturn:
+              profiles: [disabled]
+            portal:
+              profiles: [disabled]
+          EOF
+      - name: Official 0.133.0
+        run: |
+          docker compose up -d postgres redis api web
+          timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
+          timeout 120 bash -c 'until curl -sf -o /dev/null http://localhost:4321/login; do sleep 2; done'
+      - name: Install this build over it
+        run: |
+          cp .env .env.before-ssh
+          sed -i "s|^BREEZE_API_IMAGE_REF=.*|BREEZE_API_IMAGE_REF=breeze-api:$TAG|; s|^BREEZE_WEB_IMAGE_REF=.*|BREEZE_WEB_IMAGE_REF=breeze-web:$TAG|" .env
+          docker compose up -d --no-deps api web
+          timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
+          timeout 120 bash -c 'until curl -sf -o /dev/null http://localhost:4321/login; do sleep 2; done'
+          test "$(docker inspect -f '{{.Config.Image}}' breeze-api)" = "breeze-api:$TAG"
+          docker compose exec -T postgres psql -U breeze -d breeze -tAc "SELECT enum_range(NULL::tunnel_type)" | tee /dev/stderr | grep -q ssh
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3001/api/v1/tunnels/ssh-connect)" = 401
+          curl -s http://localhost:4321/remote/ssh/11111111-1111-4111-8111-111111111111 | grep -q SshConsolePage
+      - name: Go back to the official images
+        run: |
+          cp .env.before-ssh .env
+          docker compose up -d --no-deps api web
+          timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
+          test "$(docker inspect -f '{{.Config.Image}}' breeze-api)" = "$OFFICIAL_API"
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail=150
+
+  publish:
+    needs: [typecheck, web-tests, rehearse]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd images
+          sha256sum *.tar.gz | tee SHA256SUMS
+          gh release delete "ssh-console-$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "ssh-console-$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Breeze $VERSION with SSH console" \
+            --notes "Unofficial build of Breeze $VERSION with the SSH console. Built from $GITHUB_SHA." ./*

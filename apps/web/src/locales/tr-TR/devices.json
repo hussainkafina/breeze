@@ -3578,6 +3578,7 @@
     "networkDevice": "Ağ Cihazı",
     "notConfigured": "Yapılandırılmadı",
     "notLinked": "Henüz yönetilen bir cihaza bağlanmadı.",
+    "openSsh": "SSH'yi aç",
     "openWebUi": "Web kullanıcı arayüzünü aç",
     "ports": {
       "insecure": "Şifrelenmemiş",

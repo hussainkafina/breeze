@@ -271,6 +271,9 @@ vi.mock('./tunnelWs', () => ({
   handleTunnelDataFromAgent: vi.fn(),
   isTunnelOwnedByAgent: vi.fn(() => true),
   registerTunnelOwnership: vi.fn(),
+  failSshConsole: vi.fn(),
+  isSshConsoleOfAgent: vi.fn(() => false),
+  settleSshData: vi.fn(),
 }));
 
 vi.mock('./tunnelRelayState', () => ({
@@ -583,7 +586,7 @@ import {
 } from './terminalWs';
 import { consumeWsTicket } from '../services/remoteSessionAuth';
 import { createAuditLogAsync } from '../services/auditService';
-import { registerTunnelOwnership } from './tunnelWs';
+import { failSshConsole, isSshConsoleOfAgent, registerTunnelOwnership } from './tunnelWs';
 import {
   noteTunnelAgentDisconnected,
   noteTunnelAgentReconnected,

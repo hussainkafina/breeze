@@ -1,3 +1,6 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { Duplex } from 'node:stream';
+import { Server } from 'ssh2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // DB mock supporting both the simple user-status select and the
@@ -16,7 +19,7 @@ let joinRow:
         status: string;
         deviceId: string;
         orgId?: string;
-        type?: 'vnc' | 'proxy';
+        type?: 'vnc' | 'proxy' | 'ssh';
       };
       device: {
         id: string;
@@ -156,6 +159,9 @@ vi.mock('../services/sentry', () => ({
   captureException: vi.fn(),
 }));
 
+vi.mock('../services/auditService', () => ({ createAuditLogAsync: vi.fn(async () => undefined) }));
+vi.mock('../services/tunnelAllowlist', () => ({ getActiveAllowlistPatterns: vi.fn(async () => ['10.0.5.20/32:22']) }));
+
 vi.mock('../services/agentCommandRelay', () => ({
   dispatchCommandToAgent: vi.fn(async () => ({ status: 'sent', via: 'local' })),
 }));
@@ -202,6 +208,7 @@ import { db } from '../db';
 import { sendCommandToAgent } from './agentWs';
 import { isAgentConnected } from './agentWs';
 import { dispatchCommandToAgent } from '../services/agentCommandRelay';
+import { createAuditLogAsync } from '../services/auditService';
 import { rateLimiter } from '../services/rate-limit';
 import { getRedis } from '../services/redis';
 import { checkRemoteAccess } from '../services/remoteAccessPolicy';
@@ -211,11 +218,14 @@ import {
   __setTunnelConnectionForTest,
   createTunnelWsRoutes,
   enforceTunnelRevocation,
+  failSshConsole,
+  settleSshData,
   handleTunnelDataFromAgent,
   isUserTunnelWsRateLimited,
   registerTunnelOwnership,
   revalidateTunnelSession,
   validateTunnelTextRelayFrame,
+  isSshConsoleOfAgent,
   isTunnelOwnedByAgent,
 } from './tunnelWs';
 import {
@@ -827,5 +837,192 @@ describe('enforceTunnelRevocation', () => {
       expect.objectContaining({ type: 'tunnel_close', payload: { tunnelId: 'tunnel-1' } }),
     );
     expect(revokeViewerSession).toHaveBeenCalledWith('tunnel-1');
+  });
+});
+
+describe('an SSH console', () => {
+  const HOST_KEY = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  }).privateKey;
+  const login = { type: 'ssh_login', username: 'admin', password: 'right', legacyAlgorithms: false, cols: 80, rows: 24 };
+
+  beforeEach(() => {
+    __resetTunnelRelayStateForTest();
+    vi.stubEnv('BREEZE_API_SLOTS', '');
+    setJoinRow({ ...joinRow!, session: { ...joinRow!.session, type: 'ssh' }, targetHost: '10.0.5.20', targetPort: 22, orgId: 'org-1', siteId: 'site-1' } as never);
+    let plainSelectCount = 0;
+    setPlainSelectOverride(async () => {
+      plainSelectCount += 1;
+      return plainSelectCount === 1 ? [{ id: 'user-1', status: 'active' }] : [{ id: 'tunnel-1', status: 'connecting' }];
+    });
+  });
+  afterEach(() => {
+    __setTunnelConnectionForTest('tunnel-1', undefined);
+    vi.mocked(sendCommandToAgent).mockReset();
+    vi.unstubAllEnvs();
+  });
+
+  /**
+   * A browser attached to an agent that carries bytes to a real SSH server in
+   * memory. Like a real one it runs each piece of data on its own, so pieces that
+   * are on their way together can arrive in any order.
+   */
+  async function attach() {
+    const device = new Duplex({
+      read() {},
+      write(chunk: Buffer, _encoding, done) {
+        setImmediate(() => handleTunnelDataFromAgent('tunnel-1', new Uint8Array(chunk)));
+        done();
+      },
+    });
+    const server = new Server({ hostKeys: [HOST_KEY] }, (client) => {
+      client.on('error', () => {});
+      client.on('authentication', (ctx) => {
+        if (ctx.method === 'password' && ctx.password === 'right') ctx.accept();
+        else ctx.reject(['password']);
+      });
+      client.on('session', (accept) => {
+        const session = accept();
+        session.on('pty', (ok) => ok());
+        session.on('shell', (ok) => {
+          const channel = ok();
+          channel.write('switch# ');
+          channel.on('data', (data: Buffer) => (data.toString() === 'exit' ? channel.end() : channel.write(`echo:${data}`)));
+        });
+      });
+    });
+    let onTheirWay = 0;
+    let mostOnTheirWay = 0;
+    vi.mocked(sendCommandToAgent).mockImplementation(((_agent: string, command: { id: string; type: string; payload: { data?: string } }) => {
+      if (command.type === 'tunnel_open') setImmediate(() => server.injectSocket(device as never));
+      if (command.type === 'tunnel_data') {
+        onTheirWay += 1;
+        mostOnTheirWay = Math.max(mostOnTheirWay, onTheirWay);
+        setTimeout(() => {
+          device.push(Buffer.from(command.payload.data!, 'base64'));
+          onTheirWay -= 1;
+          settleSshData(command.id, 'agent-1');
+        }, Math.random() * 5);
+      }
+      return true;
+    }) as never);
+
+    const handlers = await captureTunnelHandlers(testSharedLeases(Number.MAX_SAFE_INTEGER));
+    const ws = makeFakeWs();
+    await handlers.onOpen({}, ws as never);
+    const say = (message: object) => handlers.onMessage({ data: JSON.stringify(message) } as never, ws as never);
+    const frames = () => ws.send.mock.calls.map(([frame]) => frame as string | Uint8Array);
+    const told = (type: string) =>
+      frames().filter((f): f is string => typeof f === 'string').map((f) => JSON.parse(f)).find((m) => m.type === type);
+    const shown = () => frames().filter((f) => typeof f !== 'string').map((f) => Buffer.from(f as Uint8Array).toString()).join('');
+    const commands = (type: string) =>
+      vi.mocked(sendCommandToAgent).mock.calls.map(([, c]) => c as unknown as { id: string; type: string; payload: Record<string, unknown> }).filter((c) => c.type === type);
+    return { handlers, ws, say, told, shown, commands, mostOnTheirWay: () => mostOnTheirWay };
+  }
+
+  it('signs in over the agent, runs a shell, and ends the tunnel when the device closes it', async () => {
+    const { ws, say, told, shown, commands } = await attach();
+    expect(told('connected')).toBeDefined();
+    expect(sendCommandToAgent).not.toHaveBeenCalled();
+    expect(isSshConsoleOfAgent('tunnel-1', 'agent-1')).toBe(true);
+    expect(isSshConsoleOfAgent('tunnel-1', 'agent-2')).toBe(false);
+
+    await say(login);
+    expect(commands('tunnel_open')).toEqual([{
+      id: 'tun-open-tunnel-1',
+      type: 'tunnel_open',
+      payload: { tunnelId: 'tunnel-1', targetHost: '10.0.5.20', targetPort: 22, tunnelType: 'ssh', allowlistRules: ['10.0.5.20/32:22'] },
+    }]);
+    await vi.waitFor(() => expect(told('ssh_host_key')).toMatchObject({ fingerprint: expect.stringMatching(/^SHA256:/) }));
+    // Nothing of the login leaves before the operator trusts the device.
+    expect(createAuditLogAsync).not.toHaveBeenCalled();
+    await say({ type: 'ssh_host_key', accept: true });
+    await vi.waitFor(() => expect(shown()).toBe('switch# '));
+    expect(told('ssh_ready')).toBeDefined();
+    expect(createAuditLogAsync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      action: 'tunnel.ssh.login', result: 'success', actorId: 'user-1', orgId: 'org-1', details: { deviceId: 'dev-1', username: 'admin' },
+    }));
+
+    await say({ type: 'input', data: 'show version' });
+    await vi.waitFor(() => expect(shown()).toBe('switch# echo:show version'));
+    // The password goes to the device encrypted, and never back to the browser.
+    const wire = Buffer.concat(commands('tunnel_data').map((c) => Buffer.from(c.payload.data as string, 'base64')));
+    expect(wire.includes('right')).toBe(false);
+    expect(JSON.stringify(ws.send.mock.calls)).not.toContain('right');
+
+    await say({ type: 'input', data: 'exit' });
+    await vi.waitFor(() => expect(told('ssh_end')).toMatchObject({ code: 'closed' }));
+    await vi.waitFor(() => expect(commands('tunnel_close')).toHaveLength(1));
+    expect(ws.close).toHaveBeenCalledWith(1000, 'SSH session ended');
+  });
+
+  it('has one piece of data on its way at a time, so fast typing arrives in order', async () => {
+    const { say, told, shown, mostOnTheirWay } = await attach();
+    await say(login);
+    await vi.waitFor(() => expect(told('ssh_host_key')).toBeDefined());
+    await say({ type: 'ssh_host_key', accept: true });
+    await vi.waitFor(() => expect(told('ssh_ready')).toBeDefined());
+    const typed = Array.from({ length: 200 }, (_, i) => `${i},`);
+    for (const data of typed) void say({ type: 'input', data });
+    await vi.waitFor(() => expect(shown().replaceAll('echo:', '')).toBe(`switch# ${typed.join('')}`));
+    expect(mostOnTheirWay()).toBe(1);
+  });
+
+  it('ends when the agent could not write to the device', async () => {
+    const { say, told, commands } = await attach();
+    await say(login);
+    await vi.waitFor(() => expect(told('ssh_host_key')).toBeDefined());
+    vi.mocked(sendCommandToAgent).mockReturnValue(true as never);
+    await say({ type: 'ssh_host_key', accept: true });
+    await vi.waitFor(() => {
+      settleSshData(commands('tunnel_data').at(-1)!.id, 'agent-2', 'not yours');
+      expect(told('ssh_end')).toBeUndefined();
+      settleSshData(commands('tunnel_data').at(-1)!.id, 'agent-1', 'broken pipe');
+      expect(told('ssh_end')).toMatchObject({ code: 'connection_failed', detail: 'broken pipe' });
+    });
+  });
+
+  it('says that the device refused the login, and records it', async () => {
+    const { say, told } = await attach();
+    await say({ ...login, password: 'wrong' });
+    await vi.waitFor(() => expect(told('ssh_host_key')).toBeDefined());
+    await say({ type: 'ssh_host_key', accept: true });
+    await vi.waitFor(() => expect(told('ssh_end')).toMatchObject({ code: 'auth_failed' }));
+    expect(createAuditLogAsync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ result: 'failure' }));
+  });
+
+  it('never relays what the browser sends to the device as it is', async () => {
+    const { handlers, ws, say } = await attach();
+    await handlers.onMessage({ data: new Uint8Array([1, 2]) } as never, ws as never);
+    await say({ type: 'data', data: 'AQI=' });
+    await say({ type: 'input', data: 'before the login' });
+    await say({ ...login, username: 'x'.repeat(257) });
+    expect(sendCommandToAgent).not.toHaveBeenCalled();
+  });
+
+  it('opens one connection for one session, however often a login is sent', async () => {
+    const { say, commands } = await attach();
+    await Promise.all([say(login), say(login)]);
+    expect(commands('tunnel_open')).toHaveLength(1);
+  });
+
+  it('tells the operator at once when the agent cannot connect, and ignores another agent', async () => {
+    const { say, told } = await attach();
+    vi.mocked(sendCommandToAgent).mockReturnValue(true as never);
+    await say(login);
+    failSshConsole('tunnel-1', 'agent-2', 'not yours');
+    expect(told('ssh_end')).toBeUndefined();
+    failSshConsole('tunnel-1', 'agent-1', 'connection refused');
+    expect(told('ssh_end')).toEqual({ type: 'ssh_end', code: 'connection_failed', detail: 'connection refused' });
+  });
+
+  it('opens nothing for a browser that left while its login was being read', async () => {
+    const { handlers, ws, say, commands } = await attach();
+    const pending = say(login);
+    await handlers.onClose({}, ws as never);
+    await pending;
+    expect(commands('tunnel_open')).toEqual([]);
   });
 });

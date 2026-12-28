@@ -2531,7 +2531,8 @@
       "durationSeconds": "{{seconds}}s",
       "types": {
         "vnc": "VNC",
-        "proxy": "VEKİL"
+        "proxy": "VEKİL",
+        "ssh": "SSH konsolu"
       },
       "units": {
         "bytes": "B",

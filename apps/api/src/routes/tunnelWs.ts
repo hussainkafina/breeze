@@ -48,6 +48,7 @@ import {
   takeTunnelEarlyFramesOnAttach,
   TUNNEL_EARLY_DATA_LIMIT_REASON,
 } from './tunnelRelayState';
+import { TunnelSsh } from './tunnelSsh';
 
 // Store active tunnel connections: Map<tunnelId, TunnelConnection>
 interface TunnelConnection extends RemoteConnectionLease {
@@ -57,7 +58,9 @@ interface TunnelConnection extends RemoteConnectionLease {
   userId: string;
   deviceId: string;
   orgId: string;
-  tunnelType: 'vnc' | 'proxy';
+  tunnelType: 'vnc' | 'proxy' | 'ssh';
+  /** Only for `ssh`: the client that speaks to the device; the browser gets its shell, not the raw bytes. */
+  ssh?: TunnelSsh;
   startedAt: Date;
   pingInterval?: ReturnType<typeof setInterval>;
   leaseRenewalInterval?: ReturnType<typeof setInterval>;
@@ -282,6 +285,7 @@ async function validateTunnelAccess(
 function cleanupTunnelConnection(tunnelId: string, expected?: TunnelConnection) {
   const conn = activeTunnelConnections.get(tunnelId);
   if (expected && conn !== expected) return;
+  conn?.ssh?.dispose();
   if (conn?.pingInterval) {
     clearInterval(conn.pingInterval);
   }
@@ -323,6 +327,7 @@ function closeTunnelLifecycle(
   }
   conn.state = 'closing';
   conn.safeForwardingUntilMonotonicMs = 0;
+  conn.ssh?.dispose();
   if (conn.pingInterval) clearInterval(conn.pingInterval);
   if (conn.leaseRenewalInterval) clearInterval(conn.leaseRenewalInterval);
 
@@ -397,7 +402,7 @@ function closeTunnelLifecycle(
 function closeTunnelInBackground(
   tunnelId: string,
   options: Parameters<typeof closeTunnelLifecycle>[1],
-  trigger: 'relay_send' | 'pong_timeout' | 'ping_send' | 'lease_renewal',
+  trigger: 'relay_send' | 'pong_timeout' | 'ping_send' | 'lease_renewal' | 'ssh_end',
 ): void {
   void closeTunnelLifecycle(tunnelId, options).catch(() => {
     console.error('[TunnelWs] cleanup retained for retry', {
@@ -405,6 +410,24 @@ function closeTunnelInBackground(
       trigger,
     });
   });
+}
+
+/** Whether the tunnel is an SSH console open on this process and held by the agent. */
+export function isSshConsoleOfAgent(tunnelId: string, agentId: string): boolean {
+  const conn = activeTunnelConnections.get(tunnelId);
+  return conn?.tunnelType === 'ssh' && conn.agentId === agentId;
+}
+
+/** The agent answered for one `tun-data-<tunnel>-<n>` command; only an SSH console waits for it. */
+export function settleSshData(commandId: string, agentId: string, error?: string): void {
+  const conn = activeTunnelConnections.get(commandId.slice('tun-data-'.length, commandId.lastIndexOf('-')));
+  if (conn?.agentId === agentId) conn.ssh?.pieceAnswered(commandId, error);
+}
+
+/** The agent could not connect to the device, or the device closed the connection: tell the operator now. */
+export function failSshConsole(tunnelId: string, agentId: string, detail?: string): void {
+  const conn = activeTunnelConnections.get(tunnelId);
+  if (conn?.agentId === agentId) conn.ssh?.fail(detail);
 }
 
 /**
@@ -786,6 +809,31 @@ function createTunnelWsHandlers(
           return;
         }
 
+        if (session.type === 'ssh') {
+          const owner = connectionIdentity;
+          connection.ssh = new TunnelSsh({
+            tunnelId,
+            userId,
+            deviceId: session.deviceId,
+            orgId: session.orgId,
+            ipAddress: caller.ip,
+            sendToAgent: (command) =>
+              ownsSafeRemoteConnection(activeTunnelConnections, tunnelId, owner, ws)
+              && sendCommandToAgent(agentId, command),
+            sendToBrowser: (message) => {
+              try { ws.send(message); } catch { /* its close handler ends the tunnel */ }
+            },
+            onEnd: () => {
+              closeTunnelInBackground(tunnelId, {
+                expectedWs: ws,
+                connection: owner,
+                notifyAgent: true,
+              }, 'ssh_end');
+              try { ws.close(1000, 'SSH session ended'); } catch { /* already closing */ }
+            },
+          });
+        }
+
         // Register data callback: agent data → user WebSocket
         tunnelDataCallbacks.set(tunnelId, (data: Uint8Array) => {
           if (
@@ -797,6 +845,10 @@ function createTunnelWsHandlers(
               ws,
             )
           ) return;
+          if (connection.ssh) {
+            connection.ssh.receive(data);
+            return;
+          }
           try {
             ws.send(data as Uint8Array<ArrayBuffer>);
           } catch (err) {
@@ -1023,6 +1075,15 @@ function createTunnelWsHandlers(
       // ping/pong, but it does send incremental FramebufferUpdateRequests and
       // input events as binary frames. Treat every message as a keepalive.
       conn.lastPongAt = Date.now();
+
+      // The browser speaks to the SSH client here, never to the device itself.
+      if (conn.ssh) {
+        if (typeof event.data !== 'string') return;
+        let message: unknown;
+        try { message = JSON.parse(event.data); } catch { return; }
+        await conn.ssh.handleBrowserMessage(message);
+        return;
+      }
 
       try {
         // Binary data — relay directly to agent

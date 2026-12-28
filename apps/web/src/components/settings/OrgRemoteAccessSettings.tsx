@@ -16,7 +16,7 @@ type AllowlistRule = {
   source: 'discovery' | 'policy' | 'manual'; enabled: boolean; assetName?: string;
 };
 type ActiveTunnel = {
-  id: string; siteId: string; type: 'vnc' | 'proxy'; target: string;
+  id: string; siteId: string; type: 'vnc' | 'proxy' | 'ssh'; target: string;
   agentName: string; startedAt: string; bytesTransferred: number;
 };
 type SitePolicy = { policyId?: string; policyName?: string; summary?: string };

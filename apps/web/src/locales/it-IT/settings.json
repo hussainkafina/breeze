@@ -2531,7 +2531,8 @@
       "durationSeconds": "{{seconds}}s",
       "types": {
         "vnc": "VNC",
-        "proxy": "PROXY"
+        "proxy": "PROXY",
+        "ssh": "Console SSH"
       },
       "units": {
         "bytes": "B",

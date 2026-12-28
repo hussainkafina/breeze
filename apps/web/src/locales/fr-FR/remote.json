@@ -381,6 +381,42 @@
     "tunnelDetails": "Détails du tunnel",
     "tunnelId": "Identifiant du tunnel"
   },
+  "sshConsolePage": {
+    "title": "Console SSH",
+    "username": "Nom d'utilisateur",
+    "password": "Mot de passe",
+    "passwordHint": "Utilisé uniquement pour cette connexion. Breeze ne l'enregistre pas.",
+    "port": "Numéro de port",
+    "legacy": "Autoriser un chiffrement ancien",
+    "legacyHint": "Pour les anciens commutateurs et routeurs qui refusent le chiffrement moderne. C'est moins sûr.",
+    "connecting": "Connexion en cours...",
+    "connectAgain": "Se reconnecter",
+    "disconnect": "Se déconnecter",
+    "hostKey": {
+      "newTitle": "Vérifiez l'identité de cet appareil",
+      "newBody": "Vous vous connectez à cet appareil depuis ce navigateur pour la première fois. Si possible, comparez l'empreinte avec celle de l'appareil.",
+      "changedTitle": "L'identité de cet appareil a changé",
+      "changedBody": "L'empreinte n'est pas celle que vous avez acceptée auparavant. L'appareil a peut-être été réinitialisé ou remplacé, ou autre chose répond à son adresse. Continuez uniquement si vous savez pourquoi.",
+      "accept": "Faire confiance et continuer"
+    },
+    "errors": {
+      "start": "La session SSH n'a pas pu démarrer.",
+      "terminal": "Le terminal n'a pas pu être chargé."
+    },
+    "end": {
+      "closed": "La session est terminée.",
+      "auth_failed": "L'appareil a refusé le nom d'utilisateur ou le mot de passe.",
+      "host_key_refused": "La connexion a été annulée.",
+      "no_common_algorithm": "L'appareil ne propose qu'un chiffrement ancien. Cochez « Autoriser un chiffrement ancien » et réessayez.",
+      "no_answer": "L'appareil n'a pas répondu sur ce port. Il est peut-être éteint, ou SSH y est désactivé.",
+      "login_timeout": "La connexion a pris trop de temps.",
+      "idle": "La session a été fermée car rien n'a été saisi pendant 30 minutes.",
+      "connection_failed": "La connexion à l'appareil a échoué.",
+      "agent_offline": "L'ordinateur passerelle est passé hors ligne.",
+      "access_ended": "Votre accès à cette session a pris fin.",
+      "connection_lost": "La connexion à Breeze a été perdue."
+    }
+  },
   "registryEditor": {
     "copyPath": "Copier le chemin",
     "data": "Données",

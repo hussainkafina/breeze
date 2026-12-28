@@ -6,7 +6,9 @@
 // "Show all" on every tab round-trip.
 
 import type { RefObject } from 'react';
+import { Terminal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { buildRemoteSshPageUrl } from '@/lib/remoteTunnelUrls';
 import { describePort } from '../../discovery/portCatalog';
 import type { OpenPortEntry } from '../../discovery/DiscoveredAssetList';
 import { Section } from './primitives';
@@ -99,6 +101,17 @@ export function OpenPortsSection({
                       onRetryDevices={onRetryDevices}
                       onAnnounce={onAnnounce}
                     />
+                  ) : p.port === 22 || p.service?.toLowerCase() === 'ssh' ? (
+                    <a
+                      href={buildRemoteSshPageUrl(assetId, p.port)}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid={`network-detail-port-ssh-${p.port}`}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Terminal aria-hidden="true" className="h-3 w-3" />
+                      {t('networkDeviceDetailPage.openSsh')}
+                    </a>
                   ) : info.risky ? (
                     <span className="shrink-0 rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-xs text-warning">
                       {t('networkDeviceDetailPage.ports.insecure')}

@@ -381,6 +381,42 @@
     "tunnelDetails": "Dettagli tunnel",
     "tunnelId": "ID tunnel"
   },
+  "sshConsolePage": {
+    "title": "Console SSH",
+    "username": "Nome utente",
+    "password": "Password",
+    "passwordHint": "Usata solo per questo accesso. Breeze non la salva.",
+    "port": "Porta",
+    "legacy": "Consenti crittografia meno recente",
+    "legacyHint": "Per switch e router vecchi che rifiutano la crittografia moderna. È meno sicura.",
+    "connecting": "Connessione in corso...",
+    "connectAgain": "Connetti di nuovo",
+    "disconnect": "Disconnetti",
+    "hostKey": {
+      "newTitle": "Verifica l'identità di questo dispositivo",
+      "newBody": "Ti connetti a questo dispositivo da questo browser per la prima volta. Se puoi, confronta l'impronta con quella del dispositivo.",
+      "changedTitle": "L'identità di questo dispositivo è cambiata",
+      "changedBody": "L'impronta non è quella che hai accettato in precedenza. Il dispositivo potrebbe essere stato ripristinato o sostituito, oppure qualcos'altro risponde al suo indirizzo. Continua solo se sai perché.",
+      "accept": "Considera attendibile e continua"
+    },
+    "errors": {
+      "start": "Impossibile avviare la sessione SSH.",
+      "terminal": "Impossibile caricare il terminale."
+    },
+    "end": {
+      "closed": "La sessione è terminata.",
+      "auth_failed": "Il dispositivo ha rifiutato il nome utente o la password.",
+      "host_key_refused": "La connessione è stata annullata.",
+      "no_common_algorithm": "Il dispositivo offre solo crittografia meno recente. Seleziona \"Consenti crittografia meno recente\" e riprova.",
+      "no_answer": "Il dispositivo non ha risposto su questa porta. Potrebbe essere spento, oppure SSH potrebbe essere disattivato.",
+      "login_timeout": "L'accesso ha richiesto troppo tempo.",
+      "idle": "La sessione è stata chiusa perché non è stato digitato nulla per 30 minuti.",
+      "connection_failed": "La connessione al dispositivo non è riuscita.",
+      "agent_offline": "Il computer ponte è andato offline.",
+      "access_ended": "Il tuo accesso a questa sessione è terminato.",
+      "connection_lost": "La connessione a Breeze è stata persa."
+    }
+  },
   "registryEditor": {
     "copyPath": "Copia percorso",
     "data": "Dati",
