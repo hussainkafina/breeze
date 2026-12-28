@@ -138,8 +138,6 @@ jobs:
                 BINARY_SOURCE: disabled
             web:
               ports: ['4321:4321']
-            caddy:
-              profiles: [disabled]
             coturn:
               profiles: [disabled]
             portal:
@@ -176,8 +174,17 @@ jobs:
           docker run -d --name sshd -e USER_NAME=admin -e USER_PASSWORD=right-password -e PASSWORD_ACCESS=true lscr.io/linuxserver/openssh-server:latest
           export SSHD_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' sshd)
           timeout 60 bash -c 'until nc -z "$SSHD_IP" 2222; do sleep 1; done'
-          node --version
+          docker compose up -d --no-deps caddy
+          timeout 60 bash -c 'until curl -skf -o /dev/null https://localhost/login; do sleep 1; done'
+          export PLAYWRIGHT_DIR="$RUNNER_TEMP/playwright"
+          npm install --prefix "$PLAYWRIGHT_DIR" --no-audit --no-fund playwright-core
           node .github/rehearsal/ssh-console.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: ssh-page
+          path: page.png
+          if-no-files-found: ignore
       - name: Go back to the official images
         run: |
           cp .env.before-ssh .env
