@@ -52,7 +52,7 @@ export interface ValidatedRemoteWsContext {
   agentId: string;
   deviceHostname?: string;
   deviceOsType?: string;
-  tunnelType?: 'vnc' | 'proxy';
+  tunnelType?: 'vnc' | 'proxy' | 'ssh';
   permission: {
     resource: typeof PERMISSIONS.REMOTE_ACCESS.resource;
     action: typeof PERMISSIONS.REMOTE_ACCESS.action;
@@ -538,7 +538,7 @@ export async function authorizeRemoteSessionContinuation(
         deviceHostname: live.device.hostname,
         deviceOsType: live.device.osType,
         ...(consumed.sessionType === 'tunnel'
-          ? { tunnelType: live.session.type as 'vnc' | 'proxy' }
+          ? { tunnelType: live.session.type as 'vnc' | 'proxy' | 'ssh' }
           : {}),
         permission: PERMISSIONS.REMOTE_ACCESS,
       },

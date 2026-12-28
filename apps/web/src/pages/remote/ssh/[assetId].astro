@@ -1,0 +1,21 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import AuthOverlay from '../../../components/auth/AuthOverlay';
+import SshConsolePage from '../../../components/remote/SshConsolePage';
+import ToastContainer from '../../../components/shared/Toast';
+
+const { assetId } = Astro.params;
+const port = Number(Astro.url.searchParams.get('port') ?? 22);
+
+if (!assetId) {
+  return Astro.redirect('/remote');
+}
+---
+
+<Layout titleKey="titles.remoteSsh">
+  <AuthOverlay client:load />
+  <ToastContainer client:load />
+  <div class="h-screen">
+    <SshConsolePage assetId={assetId} initialPort={port} client:only="react" />
+  </div>
+</Layout>

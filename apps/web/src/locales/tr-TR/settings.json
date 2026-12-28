@@ -2672,7 +2672,8 @@
       "durationSeconds": "{{seconds}}s",
       "types": {
         "vnc": "VNC",
-        "proxy": "VEKİL"
+        "proxy": "VEKİL",
+        "ssh": "SSH konsolu"
       },
       "columns": {
         "target": "Hedef",

@@ -271,6 +271,9 @@ vi.mock('./tunnelWs', () => ({
   handleTunnelDataFromAgent: vi.fn(),
   isTunnelOwnedByAgent: vi.fn(() => true),
   registerTunnelOwnership: vi.fn(),
+  failSshConsole: vi.fn(),
+  isSshConsoleOfAgent: vi.fn(() => false),
+  settleSshData: vi.fn(),
 }));
 
 vi.mock('../services/remoteSessionTeardown', () => ({ teardownDisconnectedTunnels: vi.fn(async () => {}) }));
@@ -605,7 +608,7 @@ import {
 } from './terminalWs';
 import { consumeWsTicket } from '../services/remoteSessionAuth';
 import { createAuditLogAsync } from '../services/auditService';
-import { handleTunnelDataFromAgent, isTunnelOwnedByAgent, registerTunnelOwnership } from './tunnelWs';
+import { failSshConsole, isSshConsoleOfAgent, handleTunnelDataFromAgent, isTunnelOwnedByAgent, registerTunnelOwnership } from './tunnelWs';
 import { teardownDisconnectedTunnels } from '../services/remoteSessionTeardown';
 import {
   endTunnelWithoutViewer,
@@ -3059,6 +3062,26 @@ describe('agent websocket command results', () => {
         expect(releaseTunnelRelayState).not.toHaveBeenCalled();
         warn.mockRestore();
       }
+    });
+
+    it.each([
+      ['a failed open', { commandId: `tun-open-${TUNNEL}`, status: 'failed', error: 'refused' }, 'refused'],
+      ['a close', { commandId: `tun-closed-${TUNNEL}`, status: 'completed' }, undefined],
+    ])('%s reaches the SSH console of the tunnel, only when it is of this device', async (_name, frame, detail) => {
+      vi.mocked(failSshConsole).mockClear();
+      await answer(frame, false);
+      expect(failSshConsole).not.toHaveBeenCalled();
+      await answer(frame, true);
+      expect(failSshConsole).toHaveBeenCalledExactlyOnceWith(TUNNEL, 'agent-123', detail);
+    });
+
+    it('an open that succeeds for an SSH console is not refused: its row is active already', async () => {
+      vi.mocked(isSshConsoleOfAgent).mockReturnValueOnce(true);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await answer(opened, false, 'active');
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Rejected tunnel'));
+      expect(deliverAgentStopUntilTaken).not.toHaveBeenCalled();
+      warn.mockRestore();
     });
 
     it('an open that succeeds after its tunnel was closed is closed again, under an id the agent has not seen', async () => {

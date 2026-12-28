@@ -3572,6 +3572,7 @@
     "networkDevice": "Appareil réseau",
     "notConfigured": "Non configuré",
     "notLinked": "Pas encore lié à un appareil géré.",
+    "openSsh": "Ouvrir SSH",
     "openWebUi": "Ouvrir l'interface Web",
     "webPages": {
       "none": "Aucune page Web n'a été trouvée sur cet appareil",

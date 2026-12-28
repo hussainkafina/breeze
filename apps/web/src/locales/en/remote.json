@@ -464,6 +464,42 @@
       }
     }
   },
+  "sshConsolePage": {
+    "title": "SSH console",
+    "username": "User name",
+    "password": "Password",
+    "passwordHint": "Used for this sign-in only. Breeze does not save it.",
+    "port": "Port",
+    "legacy": "Allow older encryption",
+    "legacyHint": "For old switches and routers that refuse modern encryption. It is less secure.",
+    "connecting": "Connecting...",
+    "connectAgain": "Connect again",
+    "disconnect": "Disconnect",
+    "hostKey": {
+      "newTitle": "Check the identity of this device",
+      "newBody": "You connect to this device from this browser for the first time. Compare the fingerprint with the one of the device if you can.",
+      "changedTitle": "The identity of this device has changed",
+      "changedBody": "The fingerprint is not the one you accepted before. The device may have been reset or replaced, or something else may be answering at its address. Continue only if you know why.",
+      "accept": "Trust and continue"
+    },
+    "errors": {
+      "start": "The SSH session could not be started.",
+      "terminal": "The terminal could not be loaded."
+    },
+    "end": {
+      "closed": "The session has ended.",
+      "auth_failed": "The device refused the user name or password.",
+      "host_key_refused": "The connection was cancelled.",
+      "no_common_algorithm": "The device only offers older encryption. Tick \"Allow older encryption\" and try again.",
+      "no_answer": "The device did not answer on this port. It may be off, or SSH may be disabled on it.",
+      "login_timeout": "The sign-in took too long.",
+      "idle": "The session was closed because nothing was typed for 30 minutes.",
+      "connection_failed": "The connection to the device failed.",
+      "agent_offline": "The bridge computer went offline.",
+      "access_ended": "Your access to this session has ended.",
+      "connection_lost": "The connection to Breeze was lost."
+    }
+  },
   "registryEditor": {
     "copyPath": "Copy path",
     "data": "Data",

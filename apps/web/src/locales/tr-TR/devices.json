@@ -3572,6 +3572,7 @@
     "networkDevice": "Ağ Cihazı",
     "notConfigured": "Yapılandırılmadı",
     "notLinked": "Henüz yönetilen bir cihaza bağlanmadı.",
+    "openSsh": "SSH'yi aç",
     "openWebUi": "Web kullanıcı arayüzünü aç",
     "webPages": {
       "none": "Bu cihazda web sayfası bulunamadı",

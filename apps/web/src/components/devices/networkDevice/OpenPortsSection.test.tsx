@@ -66,3 +66,12 @@ describe('OpenPortsSection: a refresh while a panel is open', () => {
     expect(screen.getByTestId('network-detail-port-proxy-443')).toHaveFocus();
   });
 });
+
+describe('OpenPortsSection: SSH', () => {
+  it('offers a console on port 22 and on another port that answers as SSH, and on no other', () => {
+    render(ui([{ port: 22, service: '' }, { port: 2222, service: 'ssh' }, { port: 23, service: 'telnet' }, PORT_80], [HTTP]));
+    expect(screen.getByTestId('network-detail-port-ssh-22')).toHaveAttribute('href', '/remote/ssh/a1?port=22');
+    expect(screen.getByTestId('network-detail-port-ssh-2222')).toHaveAttribute('href', '/remote/ssh/a1?port=2222');
+    expect(screen.getAllByText('Open SSH')).toHaveLength(2);
+  });
+});

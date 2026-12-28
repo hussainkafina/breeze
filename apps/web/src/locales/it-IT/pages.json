@@ -101,6 +101,7 @@
     "remoteFilesDevice": "Gestione file remota",
     "remoteFiles": "Avvia trasferimento file",
     "remote": "Accesso remoto",
+    "remoteSsh": "Console SSH",
     "remoteProxyTunnel": "Proxy di rete",
     "remoteQuickSupport": "Supporto rapido",
     "remoteSessions": "Cronologia sessioni",

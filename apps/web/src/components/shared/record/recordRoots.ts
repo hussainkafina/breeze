@@ -69,6 +69,7 @@ export const NOT_RECORDS: Readonly<Record<string, NotARecordReason>> = {
   'remote/desktop/[deviceId]': 'tool',
   'remote/files/[deviceId]': 'tool',
   'remote/proxy/[tunnelId]': 'tool',
+  'remote/ssh/[assetId]': 'tool',
   'remote/terminal/[deviceId]': 'tool',
   'remote/vnc/[tunnelId]': 'tool',
   // Old addresses.

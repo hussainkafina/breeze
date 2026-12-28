@@ -420,6 +420,19 @@ If the agent on the bridge computer itself does not answer, or reports an error 
 - Breeze refuses to save a rule it cannot parse, and refuses to re-enable an older stored rule that does not parse. You can still disable or delete such a rule.
 - The blocklist cannot be overridden by a rule. It covers loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), the unspecified addresses, and the IPv6 cloud metadata addresses. The agent checks every address a host name resolves to and connects to an address it checked. VNC tunnels reach only the device's local VNC service at `127.0.0.1:5900`.
 
+### SSH Console
+
+SSH Console opens a command line on a discovered network device, such as a switch, router or firewall, without a VPN. The SSH client runs in Breeze. The agent on the same network only carries the encrypted connection.
+
+1. Go to **Devices & Assets → Network** and open the device's detail page.
+2. In the **Open ports** list, click **Open SSH** on port 22, or on another port where the scan found SSH. The console opens in a new tab.
+3. Enter the user name and password of the device, and pick the agent to connect through. It defaults to the agent that discovered the device. Breeze uses the password for this sign-in only and never stores or logs it.
+4. The first time, compare the fingerprint with the one of the device and click **Trust and continue**. Your browser remembers it, and the console warns you if it changes.
+
+Old switches and routers sometimes offer only encryption that is no longer considered safe. If the console says so, check **Allow older encryption** for that sign-in.
+
+SSH Console needs the same permissions as Network Proxy, follows the same policy setting, and uses the same allowlist: opening it allows that one address and port. The audit log records each sign-in with the user name, and whether the device accepted it. It does not record what is typed. A console closes after 30 minutes without typing. Only sign-in with a password is supported, not with SSH keys.
+
 ### Wake-on-LAN
 
 Wake-on-LAN powers on an offline device from the Breeze dashboard without visiting it physically. Because the Breeze server cannot send packets on your local network, the wake is relayed through another online agent on the same network as the target.

@@ -464,6 +464,42 @@
       }
     }
   },
+  "sshConsolePage": {
+    "title": "Consola SSH",
+    "username": "Nombre de usuario",
+    "password": "Contraseña",
+    "passwordHint": "Se usa solo para este inicio de sesión. Breeze no la guarda.",
+    "port": "Puerto",
+    "legacy": "Permitir cifrado antiguo",
+    "legacyHint": "Para switches y routers antiguos que rechazan el cifrado moderno. Es menos seguro.",
+    "connecting": "Conectando...",
+    "connectAgain": "Conectar de nuevo",
+    "disconnect": "Desconectar",
+    "hostKey": {
+      "newTitle": "Compruebe la identidad de este dispositivo",
+      "newBody": "Se conecta a este dispositivo desde este navegador por primera vez. Si puede, compare la huella digital con la del dispositivo.",
+      "changedTitle": "La identidad de este dispositivo cambió",
+      "changedBody": "La huella digital no es la que aceptó antes. Es posible que el dispositivo se haya restablecido o reemplazado, o que otra cosa responda en su dirección. Continúe solo si sabe por qué.",
+      "accept": "Confiar y continuar"
+    },
+    "errors": {
+      "start": "No se pudo iniciar la sesión SSH.",
+      "terminal": "No se pudo cargar la terminal."
+    },
+    "end": {
+      "closed": "La sesión finalizó.",
+      "auth_failed": "El dispositivo rechazó el nombre de usuario o la contraseña.",
+      "host_key_refused": "Se canceló la conexión.",
+      "no_common_algorithm": "El dispositivo solo ofrece cifrado antiguo. Marque \"Permitir cifrado antiguo\" e intente de nuevo.",
+      "no_answer": "El dispositivo no respondió en este puerto. Es posible que esté apagado o que SSH esté desactivado.",
+      "login_timeout": "El inicio de sesión tardó demasiado.",
+      "idle": "La sesión se cerró porque no se escribió nada durante 30 minutos.",
+      "connection_failed": "Falló la conexión con el dispositivo.",
+      "agent_offline": "La computadora puente se desconectó.",
+      "access_ended": "Su acceso a esta sesión finalizó.",
+      "connection_lost": "Se perdió la conexión con Breeze."
+    }
+  },
   "registryEditor": {
     "copyPath": "Copiar ruta",
     "data": "Datos",

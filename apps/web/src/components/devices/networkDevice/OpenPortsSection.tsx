@@ -7,12 +7,14 @@
 
 import { useRef, useState, type RefObject } from 'react';
 import type { WebPage } from '@breeze/shared';
+import { Terminal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { buildRemoteSshPageUrl } from '@/lib/remoteTunnelUrls';
 import { describePort } from '../../discovery/portCatalog';
 import type { OpenPortEntry } from '../../discovery/DiscoveredAssetList';
 import { Section } from './primitives';
 import { PORT_KIND_LABEL_KEYS } from './format';
-import { ProxyConnectPopover } from './ProxyConnectPopover';
+import { ProxyConnectPopover, WEB_UI_PILL_CLASS } from './ProxyConnectPopover';
 import type { DeviceOption } from './types';
 
 // A wide scan can turn up dozens of open ports; cap the row list at this many
@@ -124,6 +126,17 @@ export function OpenPortsSection({
                       onRetryDevices={onRetryDevices}
                       onAnnounce={onAnnounce}
                     />
+                  ) : p.port === 22 || p.service?.toLowerCase() === 'ssh' ? (
+                    <a
+                      href={buildRemoteSshPageUrl(assetId, p.port)}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid={`network-detail-port-ssh-${p.port}`}
+                      className={WEB_UI_PILL_CLASS}
+                    >
+                      <Terminal aria-hidden="true" className="h-3 w-3" />
+                      {t('networkDeviceDetailPage.openSsh')}
+                    </a>
                   ) : info.risky ? (
                     <span className="shrink-0 rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-xs text-warning">
                       {t('networkDeviceDetailPage.ports.insecure')}

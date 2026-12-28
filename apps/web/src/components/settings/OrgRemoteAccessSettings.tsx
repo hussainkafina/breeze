@@ -21,7 +21,7 @@ type AllowlistRule = {
   source: 'discovery' | 'policy' | 'manual'; enabled: boolean; assetName?: string;
 };
 type ActiveTunnel = {
-  id: string; siteId: string | null; type: 'vnc' | 'proxy'; targetHost: string; targetPort: number;
+  id: string; siteId: string | null; type: 'vnc' | 'proxy' | 'ssh'; targetHost: string; targetPort: number;
   deviceId: string; /** Absent from an API that does not send it. */
   deviceName?: string | null; startedAt: string | null; createdAt: string;
 };

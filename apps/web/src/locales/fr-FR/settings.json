@@ -2672,7 +2672,8 @@
       "durationSeconds": "{{seconds}}s",
       "types": {
         "vnc": "VNC",
-        "proxy": "Proxy"
+        "proxy": "Proxy",
+        "ssh": "Console SSH"
       },
       "columns": {
         "target": "Cible",

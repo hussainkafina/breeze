@@ -464,6 +464,42 @@
       }
     }
   },
+  "sshConsolePage": {
+    "title": "SSH-Konsole",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "passwordHint": "Wird nur für diese Anmeldung verwendet. Breeze speichert es nicht.",
+    "port": "Portnummer",
+    "legacy": "Ältere Verschlüsselung zulassen",
+    "legacyHint": "Für alte Switches und Router, die moderne Verschlüsselung ablehnen. Das ist weniger sicher.",
+    "connecting": "Verbindung wird hergestellt...",
+    "connectAgain": "Erneut verbinden",
+    "disconnect": "Trennen",
+    "hostKey": {
+      "newTitle": "Identität dieses Geräts prüfen",
+      "newBody": "Sie verbinden sich von diesem Browser aus zum ersten Mal mit diesem Gerät. Vergleichen Sie den Fingerabdruck wenn möglich mit dem des Geräts.",
+      "changedTitle": "Die Identität dieses Geräts hat sich geändert",
+      "changedBody": "Der Fingerabdruck ist nicht der, den Sie zuvor akzeptiert haben. Das Gerät wurde möglicherweise zurückgesetzt oder ersetzt, oder etwas anderes antwortet unter seiner Adresse. Fahren Sie nur fort, wenn Sie den Grund kennen.",
+      "accept": "Vertrauen und fortfahren"
+    },
+    "errors": {
+      "start": "Die SSH-Sitzung konnte nicht gestartet werden.",
+      "terminal": "Das Terminal konnte nicht geladen werden."
+    },
+    "end": {
+      "closed": "Die Sitzung wurde beendet.",
+      "auth_failed": "Das Gerät hat den Benutzernamen oder das Passwort abgelehnt.",
+      "host_key_refused": "Die Verbindung wurde abgebrochen.",
+      "no_common_algorithm": "Das Gerät bietet nur ältere Verschlüsselung an. Aktivieren Sie \"Ältere Verschlüsselung zulassen\" und versuchen Sie es erneut.",
+      "no_answer": "Das Gerät hat auf diesem Port nicht geantwortet. Es ist möglicherweise ausgeschaltet, oder SSH ist darauf deaktiviert.",
+      "login_timeout": "Die Anmeldung hat zu lange gedauert.",
+      "idle": "Die Sitzung wurde geschlossen, weil 30 Minuten lang nichts eingegeben wurde.",
+      "connection_failed": "Die Verbindung zum Gerät ist fehlgeschlagen.",
+      "agent_offline": "Der Bridge-Computer ist offline gegangen.",
+      "access_ended": "Ihr Zugriff auf diese Sitzung ist beendet.",
+      "connection_lost": "Die Verbindung zu Breeze wurde unterbrochen."
+    }
+  },
   "registryEditor": {
     "copyPath": "Pfad kopieren",
     "data": "Daten",

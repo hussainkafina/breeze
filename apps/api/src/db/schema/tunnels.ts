@@ -4,7 +4,7 @@ import { devices } from './devices';
 import { users } from './users';
 import { organizations } from './orgs';
 
-export const tunnelTypeEnum = pgEnum('tunnel_type', ['vnc', 'proxy']);
+export const tunnelTypeEnum = pgEnum('tunnel_type', ['vnc', 'proxy', 'ssh']);
 export const tunnelStatusEnum = pgEnum('tunnel_status', ['pending', 'connecting', 'active', 'disconnected', 'failed']);
 // A VNC tunnel that is still live (or coming up). Inline literals on purpose,
 // so the planner can use tunnel_sessions_device_live_vnc_idx under generic
