@@ -9,6 +9,10 @@ on:
     branches: [ssh-console-0.133.0]
   workflow_dispatch:
 
+concurrency:
+  group: ssh-console-images
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -121,6 +125,7 @@ jobs:
             echo "BREEZE_API_IMAGE_REF=$OFFICIAL_API"
             echo "BREEZE_WEB_IMAGE_REF=$OFFICIAL_WEB"
             echo "BREEZE_PORTAL_IMAGE_REF=ghcr.io/lanternops/breeze/portal:$VERSION"
+            echo "ENABLE_2FA=false"
           } >> .env
           cat > docker-compose.rehearse.yml <<'EOF'
           services:
@@ -156,6 +161,23 @@ jobs:
           docker compose exec -T postgres psql -U breeze -d breeze -tAc "SELECT enum_range(NULL::tunnel_type)" | tee /dev/stderr | grep -q ssh
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3001/api/v1/tunnels/ssh-connect)" = 401
           curl -s http://localhost:4321/remote/ssh/11111111-1111-4111-8111-111111111111 | grep -q SshConsolePage
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Use the SSH console through a real agent to a real SSH server
+        env:
+          ADMIN_EMAIL: ci-admin@breeze.local
+          ADMIN_PASSWORD: ci-smoke-bootstrap-credential-32-chars
+          ENROLLMENT_SECRET: ci-smoke-agent-enrollment-Hy4Bz9Mp2Wq6Tv0Lk3
+          AGENT: ${{ github.workspace }}/breeze-agent
+        run: |
+          (cd agent && CGO_ENABLED=0 go build -ldflags "-X main.version=$VERSION" -o ../breeze-agent ./cmd/breeze-agent)
+          docker run -d --name sshd -e USER_NAME=admin -e USER_PASSWORD=right-password -e PASSWORD_ACCESS=true lscr.io/linuxserver/openssh-server:latest
+          export SSHD_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' sshd)
+          timeout 60 bash -c 'until nc -z "$SSHD_IP" 2222; do sleep 1; done'
+          node --version
+          node .github/rehearsal/ssh-console.mjs
       - name: Go back to the official images
         run: |
           cp .env.before-ssh .env
@@ -163,7 +185,7 @@ jobs:
           timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
           test "$(docker inspect -f '{{.Config.Image}}' breeze-api)" = "$OFFICIAL_API"
       - if: failure()
-        run: docker compose ps -a; docker compose logs --tail=150
+        run: docker compose ps -a; docker compose logs --tail=150; tail -100 agent.log || true
 
   publish:
     needs: [typecheck, web-tests, rehearse]
