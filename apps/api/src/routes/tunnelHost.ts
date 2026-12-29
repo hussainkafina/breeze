@@ -21,18 +21,19 @@ import { recordTunnelHttpOutcome } from '../services/tunnelHttpMetrics';
 import { withHostModeBaseHeaders } from '../services/tunnelHostBaseHeaders';
 import { captureException } from '../services/sentry';
 import {
-  buildTunnelOrigin, getTunnelOriginConfig, matchTunnelHost, type TunnelCookieContext,
+  buildTunnelOrigin, getTunnelExtraPorts, getTunnelOriginConfig, matchTunnelAddress,
+  type TunnelCookieContext, type TunnelOriginConfig,
 } from '../config/tunnelOrigin';
 import {
   HOST_COOKIE_AUDIENCE, HTTP_TUNNEL_COOKIE_TTL_SECONDS, activateTunnelSessionOnExchange,
   authorizeTunnelContinuation, bumpTunnelActivity, decodeUpstreamBody, deviceTargetOrigin,
-  dispatchTunnelHttpRequest, loadOwnedTunnelSession, runTunnelRequestGates, signTunnelCookie, verifyTunnelCookie,
-  type TunnelDispatchOutcome,
+  dispatchTunnelHttpRequest, loadOwnedTunnelSession, onExtraPort, runTunnelRequestGates, signTunnelCookie, verifyTunnelCookie,
+  type ReachableTunnel, type TunnelDispatchOutcome,
 } from './tunnelHttpCore';
 import { TUNNEL_ENTER_PATH, admitTunnelHostRequest, isReservedTunnelPath } from './tunnelHostAdmission';
 import { isNullBodyStatus } from './tunnelDeviceResponse';
 import {
-  TUNNEL_FRAME_COOKIE, TUNNEL_TAB_COOKIE, buildHostModeResponseHeaders, buildHostModeUpstreamHeaders, hostModeCsp,
+  TUNNEL_FRAME_COOKIE, TUNNEL_TAB_COOKIE, allowOtherPort, type OriginPair, buildHostModeResponseHeaders, buildHostModeUpstreamHeaders, hostModeCsp,
 } from './tunnelHostHeaders';
 import {
   TUNNEL_REWRITE_STATUS_HEADER,
@@ -173,6 +174,20 @@ async function handleEnter(c: Context, tunnelId: string, frameAncestor: string):
   return new Response(enterPage(nonce, tunnelId, frameAncestor, context), { status: 200, headers });
 }
 
+/** The ports a tunnel host is served on besides `extraPort`; null is the usual one. */
+function otherPortsOf(extraPort: number | null): Array<number | null> {
+  return [null, ...getTunnelExtraPorts()].filter((port) => port !== extraPort);
+}
+
+export function otherPortPairs(
+  config: TunnelOriginConfig, tunnelId: string, extraPort: number | null, session: ReachableTunnel,
+): OriginPair[] {
+  return otherPortsOf(extraPort).map((port) => ({
+    tunnel: buildTunnelOrigin(config, tunnelId, port),
+    device: deviceTargetOrigin(onExtraPort(session, port)),
+  }));
+}
+
 // Statuses a fetch Response can carry; 1xx (incl. 101 upgrades) is not proxied.
 function isServableStatus(status: unknown): status is number {
   return typeof status === 'number' && Number.isInteger(status) && status >= 200 && status <= 599;
@@ -183,15 +198,18 @@ const CLIENT_CLOSED_REQUEST = 499 as UnofficialStatusCode;
 tunnelHostRoutes.all('*', async (c) => {
   const config = getTunnelOriginConfig();
   if (!config) return c.text('Not found', 404);
-  const tunnelId = matchTunnelHost(c.req.header('host'), config);
-  if (!tunnelId) return c.text('Not found', 404);
-  const tunnelOrigin = buildTunnelOrigin(config, tunnelId);
+  const address = matchTunnelAddress(c.req.header('host'), config, getTunnelExtraPorts());
+  if (!address) return c.text('Not found', 404);
+  const { tunnelId, extraPort } = address;
+  const tunnelOrigin = buildTunnelOrigin(config, tunnelId, extraPort);
+  const otherPortOrigins = otherPortsOf(extraPort).map((port) => buildTunnelOrigin(config, tunnelId, port));
   const url = new URL(c.req.url);
 
   const admission = admitTunnelHostRequest({
     method: c.req.method,
     path: url.pathname,
     tunnelOrigin,
+    otherPortOrigins,
     secFetchSite: c.req.header('sec-fetch-site'),
     secFetchDest: c.req.header('sec-fetch-dest'),
     origin: c.req.header('origin'),
@@ -202,7 +220,19 @@ tunnelHostRoutes.all('*', async (c) => {
     return c.text(admission.status === 404 ? 'Not found' : 'Cross-site request blocked', admission.status);
   }
 
-  if (url.pathname === TUNNEL_ENTER_PATH) return handleEnter(c, tunnelId, config.frameAncestor);
+  // A preflight carries no cookie. It is answered here, for the device's own
+  // other port only; the request it is for is authenticated like any other.
+  const origin = c.req.header('origin');
+  if (c.req.method === 'OPTIONS' && origin && otherPortOrigins.includes(origin) && c.req.header('access-control-request-method')) {
+    return c.body(null, 204, {
+      'access-control-allow-origin': origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': c.req.header('access-control-request-method')!,
+      'access-control-allow-headers': c.req.header('access-control-request-headers') ?? '',
+    });
+  }
+
+  if (extraPort === null && url.pathname === TUNNEL_ENTER_PATH) return handleEnter(c, tunnelId, config.frameAncestor);
   const auth = await authenticate(c, tunnelId);
   if (url.pathname === PING_PATH) return auth ? c.body(null, 204) : authFailed(c);
   if (isReservedTunnelPath(url.pathname)) return c.text('Not found', 404);
@@ -210,8 +240,9 @@ tunnelHostRoutes.all('*', async (c) => {
 
   const gate = await runTunnelRequestGates(tunnelId, auth.userId);
   if (!gate.ok) return gateDenied(c, gate.message, gate.status);
-  const { session } = gate;
+  const session = onExtraPort(gate.session, extraPort);
   const targetOrigin = deviceTargetOrigin(session);
+  const otherPorts = otherPortPairs(config, tunnelId, extraPort, gate.session);
 
   const budgetKeys = { userId: auth.userId, tunnelId, agentId: session.agentId };
   const rate = await checkTunnelHttpRate(budgetKeys);
@@ -258,7 +289,7 @@ tunnelHostRoutes.all('*', async (c) => {
     outcome = await dispatchTunnelHttpRequest(tunnelId, session, {
       method,
       path: url.pathname + url.search,
-      headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin }),
+      headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
       bodyB64,
     });
   } finally {
@@ -277,8 +308,10 @@ tunnelHostRoutes.all('*', async (c) => {
     return c.text('Malformed upstream response', 502);
   }
   const { headers, contentType } = buildHostModeResponseHeaders(upstream.headers ?? {}, {
-    context: auth.context, targetOrigin, frameAncestor: config.frameAncestor,
+    context: auth.context, targetOrigin, frameAncestor: config.frameAncestor, otherPorts,
   });
+  const from = otherPorts.find((pair) => pair.tunnel === origin);
+  if (from) allowOtherPort(headers, upstream.headers ?? {}, from);
   // Sliding refresh: appended after the device's own (already filtered) cookies.
   headers.append('set-cookie', await proxyAuthCookie(auth.userId, tunnelId, auth.context));
 

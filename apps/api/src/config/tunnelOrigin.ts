@@ -208,8 +208,21 @@ export function __resetTunnelOriginConfigForTests(): void {
   cached = null;
 }
 
-export function buildTunnelOrigin(config: TunnelOriginConfig, tunnelId: string): string {
-  return `${config.scheme}://${tunnelId.toLowerCase()}.${config.suffix}${config.port ? `:${config.port}` : ''}`;
+/** `extraPort`: one of `getTunnelExtraPorts()`. */
+export function buildTunnelOrigin(config: TunnelOriginConfig, tunnelId: string, extraPort?: number | null): string {
+  const port = extraPort ?? config.port;
+  return `${config.scheme}://${tunnelId.toLowerCase()}.${config.suffix}${port ? `:${port}` : ''}`;
+}
+
+/**
+ * Further ports the edge serves the tunnel hosts on (`TUNNEL_EXTRA_PORTS`, for
+ * example `3900`), for device pages that open a second port of the device under
+ * the same host name, such as a server's remote console. Port N of a tunnel
+ * host is port N of the device. Empty by default.
+ */
+export function getTunnelExtraPorts(raw = process.env.TUNNEL_EXTRA_PORTS): number[] {
+  const ports = (raw ?? '').split(/[\s,]+/).filter((part) => /^\d{1,5}$/.test(part)).map(Number);
+  return [...new Set(ports)].filter((port) => port >= 1024 && port <= 65_535);
 }
 
 export function buildTunnelEnterUrl(
@@ -247,10 +260,20 @@ export function isTunnelDomainHost(hostHeader: string | undefined, config: Tunne
 
 /** The tunnel id for `<uuid>.<suffix>[:<configured port>]`, else null. */
 export function matchTunnelHost(hostHeader: string | undefined, config: TunnelOriginConfig): string | null {
+  return matchTunnelAddress(hostHeader, config, [])?.tunnelId ?? null;
+}
+
+/** Like `matchTunnelHost`, also on the extra ports; `extraPort` is null on the usual one. */
+export function matchTunnelAddress(
+  hostHeader: string | undefined,
+  config: TunnelOriginConfig,
+  extraPorts: readonly number[],
+): { tunnelId: string; extraPort: number | null } | null {
   const host = parseHost(hostHeader);
   if (!host || !host.hostname.endsWith(`.${config.suffix}`)) return null;
-  const portOk = config.port ? host.port === config.port : host.port === '' || host.port === '443';
-  if (!portOk) return null;
+  const usualPort = config.port ? host.port === config.port : host.port === '' || host.port === '443';
+  const extraPort = usualPort ? null : extraPorts.find((port) => String(port) === host.port);
+  if (extraPort === undefined) return null;
   const label = host.hostname.slice(0, -(config.suffix.length + 1));
-  return UUID_REGEX.test(label) ? label.toLowerCase() : null;
+  return UUID_REGEX.test(label) ? { tunnelId: label.toLowerCase(), extraPort } : null;
 }

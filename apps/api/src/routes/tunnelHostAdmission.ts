@@ -17,6 +17,11 @@ export interface TunnelAdmissionInput {
   serviceWorker?: string;
   /** This tunnel's own origin, e.g. `https://<id>.us.<tunnel-domain>`. */
   tunnelOrigin: string;
+  /**
+   * The same tunnel's origins on its other ports: the same device, so its pages
+   * may call each other. A page of a sibling tunnel can fake none of them.
+   */
+  otherPortOrigins?: readonly string[];
 }
 
 export type TunnelAdmissionRefusal =
@@ -90,6 +95,15 @@ export function admitTunnelHostRequest(input: TunnelAdmissionInput): TunnelAdmis
   // origin. A sibling tunnel, the app, or an opaque (sandboxed, data:)
   // context gets `same-site`/`cross-site` there, so `null` from any of them
   // is still refused, as is `null` with Sec-Fetch-Site absent.
+  const otherPortOrigins = input.otherPortOrigins ?? [];
+  if (input.origin !== undefined && otherPortOrigins.includes(input.origin)) return { ok: true };
+  // One port's page opens another's in a window. The browser calls that
+  // same-site and names no origin. A sibling tunnel's page looks alike, but it
+  // would have to know this tunnel's random id, and it cannot read the result.
+  if (
+    otherPortOrigins.length > 0 && input.origin === undefined && site === 'same-site'
+    && method === 'GET' && norm(input.secFetchDest) === 'document'
+  ) return { ok: true };
   const sameOriginNull = input.origin === 'null' && site === 'same-origin';
   if (input.origin !== undefined && input.origin !== input.tunnelOrigin && !sameOriginNull) {
     return { ok: false, status: 403, reason: 'foreign_origin' };

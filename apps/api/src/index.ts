@@ -418,6 +418,7 @@ import { dbStatementTimeoutResponse } from './middleware/dbStatementTimeoutRespo
 import { httpExceptionResponse } from './middleware/httpExceptionResponse';
 import { resolveReadinessTiming } from './config/readinessConfig';
 import { applyHttpServerTimeouts } from './config/httpServerTimeouts';
+import { installTunnelHostUpgrade } from './routes/tunnelHostUpgrade';
 
 const { db } = dbModule;
 const runWithSystemDbAccess = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -2201,6 +2202,7 @@ async function bootstrap(): Promise<void> {
   });
 
   injectWebSocket(server);
+  installTunnelHostUpgrade(server as unknown as import('http').Server);
   // #13656 W2c: from the first socket on, whatever Redis or the workers below
   // do: the periodic re-check needs neither, and the subscriber retries until
   // Redis answers. Neither blocks boot; both are no-ops on the worker role.

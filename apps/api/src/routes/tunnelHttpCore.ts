@@ -15,6 +15,7 @@ import { tunnelSessions, devices } from '../db/schema';
 import { sendCommandToAgentAwaitResult } from '../services/agentCommandAwait';
 import { getActiveAllowlistPatterns } from '../services/tunnelAllowlist';
 import { tunnelHttpCommandPrefix } from '../services/tunnelHttpCommandId';
+import { tunnelDestinationMatches } from '../services/tunnelPattern';
 import { isAgentConnected } from './agentWs';
 import { checkRemoteAccess } from '../services/remoteAccessPolicy';
 import { getSignKey, getVerifyKey, buildHeader } from '../services/jwt';
@@ -175,7 +176,29 @@ export interface UsableTunnel {
   startedAt: Date | null;
   lastActivityAt: Date | null;
 }
-export type ReachableTunnel = UsableTunnel & { agentId: string };
+export type ReachableTunnel = UsableTunnel & {
+  agentId: string;
+  /** Set when `targetPort` is one of the extra ports: the port the session was opened for. */
+  sessionPort?: number;
+};
+
+/** The session as it applies to one of the device's extra ports (config/tunnelOrigin.ts). */
+export function onExtraPort(session: ReachableTunnel, extraPort: number | null): ReachableTunnel {
+  if (extraPort === null || extraPort === session.targetPort) return session;
+  return { ...session, scheme: tunnelScheme(session), targetPort: extraPort, sessionPort: session.targetPort };
+}
+
+/**
+ * The destination rules sent with a request. An extra port has no rule of its
+ * own: serving it is the operator's choice for the whole installation, and it
+ * is reached only on a device whose session port a rule still permits.
+ */
+export async function destinationRules(session: ReachableTunnel): Promise<string[]> {
+  const rules = await withSystemDbAccessContext(() => getActiveAllowlistPatterns(session.orgId, session.deviceSiteId));
+  const { sessionPort, targetHost, targetPort } = session;
+  if (sessionPort === undefined || !rules.some((rule) => tunnelDestinationMatches(rule, targetHost, sessionPort))) return rules;
+  return [...rules, `${targetHost}:${targetPort}`];
+}
 
 // System DB context: these routes mount before auth middleware (no
 // request-scoped RLS context); every caller enforces ownership in app code.
@@ -311,9 +334,7 @@ export async function dispatchTunnelHttpRequest(
   // use those exact values for the FORCE-RLS allowlist lookup rather than
   // issuing a contextless query that would fail closed for every legitimate
   // proxy request.
-  const allowlistRules = await withSystemDbAccessContext(() =>
-    getActiveAllowlistPatterns(session.orgId, session.deviceSiteId)
-  );
+  const allowlistRules = await destinationRules(session);
 
   // Replica-safe Close (plan amendment 2026-10-12b item 4): the gates read the
   // row before the body read and the allowlist lookup, and Close may have been

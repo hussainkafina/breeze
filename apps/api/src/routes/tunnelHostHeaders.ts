@@ -56,6 +56,25 @@ export function stripProxyCookies(cookieHeader: string): string {
     .join('; ');
 }
 
+/** One port of the tunnel host and the port of the device it stands for. */
+export interface OriginPair { tunnel: string; device: string }
+
+/**
+ * CORS between the ports of one device: what the device allows the origin of
+ * its other port is allowed to that port's tunnel origin. Every other CORS
+ * header of the device stays dropped.
+ */
+export function allowOtherPort(headers: Headers, upstream: Record<string, string[]>, from: OriginPair): void {
+  const value = (name: string) => Object.entries(upstream).find(([key]) => key.toLowerCase() === name)?.[1].join(', ');
+  const allowed = value('access-control-allow-origin');
+  if (allowed !== '*' && allowed !== new URL(from.device).origin) return;
+  headers.set('access-control-allow-origin', allowed === '*' ? '*' : from.tunnel);
+  for (const name of ['access-control-allow-credentials', 'access-control-expose-headers']) {
+    const kept = value(name);
+    if (kept) headers.set(name, kept);
+  }
+}
+
 /**
  * A `Referer` naming this tunnel's own origin, re-pointed at the device's
  * origin with its path and query kept; null for anything else. Dropped: other
@@ -104,7 +123,7 @@ function isWithheldRequestHeader(name: string): boolean {
  */
 export function buildHostModeUpstreamHeaders(
   reqHeaders: Record<string, string>,
-  opts: { tunnelOrigin: string; targetOrigin: string },
+  opts: { tunnelOrigin: string; targetOrigin: string; otherPorts?: readonly OriginPair[] },
 ): Record<string, string[]> {
   const headers: Record<string, string[]> = {};
   for (const [name, value] of Object.entries(reqHeaders)) {
@@ -116,7 +135,9 @@ export function buildHostModeUpstreamHeaders(
   if (!reqHeaders['range'] && /\bgzip\b/i.test(reqHeaders['accept-encoding'] ?? '')) headers['accept-encoding'] = ['gzip'];
   const cookies = stripProxyCookies(reqHeaders['cookie'] ?? '');
   if (cookies) headers['cookie'] = [cookies];
-  if (reqHeaders['origin'] === opts.tunnelOrigin) headers['origin'] = [new URL(opts.targetOrigin).origin];
+  const from = [{ tunnel: opts.tunnelOrigin, device: opts.targetOrigin }, ...(opts.otherPorts ?? [])]
+    .find((pair) => pair.tunnel === reqHeaders['origin']);
+  if (from) headers['origin'] = [new URL(from.device).origin];
   const referer = rewriteHostModeReferer(reqHeaders['referer'], opts);
   if (referer) headers['referer'] = [referer];
   return headers;
@@ -129,7 +150,7 @@ export { applyHostModeBaseHeaders, hostModeCsp } from '../services/tunnelHostBas
 // the tunnel origin is the edge's call (Caddy sets it), not the device's.
 export function buildHostModeResponseHeaders(
   upstream: Record<string, string[]>,
-  opts: { context: TunnelCookieContext; targetOrigin: string; frameAncestor: string },
+  opts: { context: TunnelCookieContext; targetOrigin: string; frameAncestor: string; otherPorts?: readonly OriginPair[] },
 ): { headers: Headers; contentType: string } {
   const headers = new Headers();
   let contentType = '';
@@ -144,7 +165,12 @@ export function buildHostModeResponseHeaders(
     if (lk === 'location') {
       // Only an absolute URL naming the device's own origin is mapped; the
       // device owns the tunnel origin, so relative Locations already resolve.
-      if (values[0]) headers.set('location', rewriteTunnelUrl(values[0], { basePath: '/', targetOrigin: opts.targetOrigin }));
+      if (!values[0]) continue;
+      const to = URL.canParse(values[0]) ? new URL(values[0]) : null;
+      const other = to && opts.otherPorts?.find((pair) => new URL(pair.device).origin === to.origin);
+      headers.set('location', other
+        ? `${other.tunnel}${to.pathname}${to.search}${to.hash}`
+        : rewriteTunnelUrl(values[0], { basePath: '/', targetOrigin: opts.targetOrigin }));
       continue;
     }
     if (lk === 'set-cookie') {

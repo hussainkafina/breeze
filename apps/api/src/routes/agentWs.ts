@@ -123,6 +123,7 @@ import {
 import { getActiveTrustKeyset } from '../services/manifestSigning';
 import { ERROR_CODES, nextAgentUpdateAttempt } from '@breeze/shared';
 import { resolvePendingAgentCommand } from '../services/agentCommandAwait';
+import { receiveDeviceStreamData, settleDeviceStreamCommand } from '../services/deviceStream';
 import { isTunnelHttpCommandId, TUNNEL_HTTP_RESULT_MAX_CHARS } from '../services/tunnelHttpCommandId';
 import {
   reconcileSoftwareInstallResult,
@@ -2694,6 +2695,10 @@ async function processCommandResult(
       error: result.error,
     });
     if (consumed) return 'handled';
+    if (settleDeviceStreamCommand(
+      result.commandId, agentId,
+      result.status === 'completed' ? undefined : result.error || result.stderr || 'the agent refused',
+    )) return 'handled';
 
     // The orphaned branches in a short org wrap (#3021). Queue work they owe
     // (an accepted discovery result's enqueue, #12502) runs only after that
@@ -3917,6 +3922,7 @@ function buildAgentWsHandlers(agentId: string, preValidatedAgent: AgentDbContext
               return;
             }
             const tunnelId = buf.subarray(1, 37).toString('utf8');
+            if (receiveDeviceStreamData(tunnelId, agentId, buf.subarray(37))) return;
             if (!isTunnelOwnedByAgent(tunnelId, agentId)) {
               return;
             }

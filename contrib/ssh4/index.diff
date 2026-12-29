@@ -1,0 +1,3256 @@
+162150,162151c162150,162156
+< function buildTunnelOrigin(config3, tunnelId) {
+<   return `${config3.scheme}://${tunnelId.toLowerCase()}.${config3.suffix}${config3.port ? `:${config3.port}` : ""}`;
+---
+> function buildTunnelOrigin(config3, tunnelId, extraPort) {
+>   const port2 = extraPort ?? config3.port;
+>   return `${config3.scheme}://${tunnelId.toLowerCase()}.${config3.suffix}${port2 ? `:${port2}` : ""}`;
+> }
+> function getTunnelExtraPorts(raw = process.env.TUNNEL_EXTRA_PORTS) {
+>   const ports = (raw ?? "").split(/[\s,]+/).filter((part2) => /^\d{1,5}$/.test(part2)).map(Number);
+>   return [...new Set(ports)].filter((port2) => port2 >= 1024 && port2 <= 65535);
+162176c162181
+< function matchTunnelHost(hostHeader, config3) {
+---
+> function matchTunnelAddress(hostHeader, config3, extraPorts) {
+162179,162180c162184,162186
+<   const portOk = config3.port ? host2.port === config3.port : host2.port === "" || host2.port === "443";
+<   if (!portOk) return null;
+---
+>   const usualPort = config3.port ? host2.port === config3.port : host2.port === "" || host2.port === "443";
+>   const extraPort = usualPort ? null : extraPorts.find((port2) => String(port2) === host2.port);
+>   if (extraPort === void 0) return null;
+162182c162188
+<   return UUID_REGEX.test(label6) ? label6.toLowerCase() : null;
+---
+>   return UUID_REGEX.test(label6) ? { tunnelId: label6.toLowerCase(), extraPort } : null;
+350440c350446
+<   const randomUUID201 = config3.randomUUID ?? import_node_crypto91.randomUUID;
+---
+>   const randomUUID202 = config3.randomUUID ?? import_node_crypto91.randomUUID;
+350454c350460
+<       token3 = await new import_jose4.SignJWT({ operation, correlationId: input2.correlationId, bodySha256: bodySha2562 }).setProtectedHeader({ alg: "EdDSA", kid: config3.signingKid }).setIssuer("breeze-api").setAudience(config3.executorAudience).setSubject("breeze-control-plane").setIssuedAt(issuedAt).setExpirationTime(issuedAt + TOKEN_LIFETIME_SECONDS).setJti(randomUUID201()).sign(await signingKey3());
+---
+>       token3 = await new import_jose4.SignJWT({ operation, correlationId: input2.correlationId, bodySha256: bodySha2562 }).setProtectedHeader({ alg: "EdDSA", kid: config3.signingKid }).setIssuer("breeze-api").setAudience(config3.executorAudience).setSubject("breeze-control-plane").setIssuedAt(issuedAt).setExpirationTime(issuedAt + TOKEN_LIFETIME_SECONDS).setJti(randomUUID202()).sign(await signingKey3());
+519675c519681
+<   const randomUUID201 = config3.randomUUID ?? import_node_crypto179.randomUUID;
+---
+>   const randomUUID202 = config3.randomUUID ?? import_node_crypto179.randomUUID;
+519696c519702
+<         }).setProtectedHeader({ alg: "EdDSA", kid: config3.signingKid }).setIssuer("breeze-api").setAudience(config3.executorAudience).setSubject("breeze-control-plane").setIssuedAt(issuedAt).setExpirationTime(issuedAt + TOKEN_LIFETIME_SECONDS2).setJti(randomUUID201()).sign(await signingKey3());
+---
+>         }).setProtectedHeader({ alg: "EdDSA", kid: config3.signingKid }).setIssuer("breeze-api").setAudience(config3.executorAudience).setSubject("breeze-control-plane").setIssuedAt(issuedAt).setExpirationTime(issuedAt + TOKEN_LIFETIME_SECONDS2).setJti(randomUUID202()).sign(await signingKey3());
+680114a680121,680235
+> // src/services/tunnelPattern.ts
+> function ipv6ToBigInt(address) {
+>   let text238 = address;
+>   let tail = [];
+>   const lastColon = text238.lastIndexOf(":");
+>   const last = text238.slice(lastColon + 1);
+>   if (last.includes(".")) {
+>     const octets = last.split(".").map(Number);
+>     tail = [octets[0] << 8 | octets[1], octets[2] << 8 | octets[3]];
+>     text238 = text238.slice(0, lastColon + 1) + "0:0";
+>   }
+>   const [head = "", rest] = text238.split("::");
+>   const headGroups = head ? head.split(":") : [];
+>   const restGroups = rest === void 0 ? [] : rest ? rest.split(":") : [];
+>   const groups = rest === void 0 ? headGroups : [...headGroups, ...Array(8 - headGroups.length - restGroups.length).fill("0"), ...restGroups];
+>   const words3 = groups.map((g) => parseInt(g, 16));
+>   if (tail.length === 2) {
+>     words3[6] = tail[0];
+>     words3[7] = tail[1];
+>   }
+>   return words3.reduce((acc, word) => acc << 16n | BigInt(word), 0n);
+> }
+> function ipv4ToBigInt(address) {
+>   return address.split(".").reduce((acc, octet) => acc << 8n | BigInt(Number(octet)), 0n);
+> }
+> function bitsOf(family3) {
+>   return family3 === 4 ? 32 : 128;
+> }
+> function parseAddress(text238) {
+>   if (text238.includes("%")) return null;
+>   const family3 = (0, import_node_net14.isIP)(text238);
+>   if (family3 === 4) return { family: 4, value: ipv4ToBigInt(text238) };
+>   if (family3 !== 6) return null;
+>   const value = ipv6ToBigInt(text238);
+>   if (value >> 32n === IPV4_MAPPED_PREFIX) return { family: 4, value: value & 0xffffffffn };
+>   return { family: 6, value };
+> }
+> function parseNetwork(prefix2) {
+>   if (prefix2 !== prefix2.trim() || prefix2.includes("%")) return null;
+>   const parts2 = prefix2.split("/");
+>   if (parts2.length > 2) return null;
+>   const [base15 = "", lengthText] = parts2;
+>   const family3 = (0, import_node_net14.isIP)(base15);
+>   if (family3 !== 4 && family3 !== 6) return null;
+>   const maxLength = bitsOf(family3);
+>   let length2 = maxLength;
+>   if (lengthText !== void 0) {
+>     if (!/^\d{1,3}$/.test(lengthText)) return null;
+>     length2 = Number(lengthText);
+>     if (length2 > maxLength) return null;
+>   }
+>   if (family3 === 4) return { family: 4, value: ipv4ToBigInt(base15), length: length2 };
+>   const value = ipv6ToBigInt(base15);
+>   if (length2 < 128 && (value & (1n << BigInt(128 - length2)) - 1n) !== 0n) return null;
+>   if (length2 >= 96 && value >> 32n === IPV4_MAPPED_PREFIX) {
+>     return { family: 4, value: value & 0xffffffffn, length: length2 - 96 };
+>   }
+>   return { family: 6, value, length: length2 };
+> }
+> function validTunnelNetwork(prefix2) {
+>   return parseNetwork(prefix2) !== null;
+> }
+> function tunnelNetworkContains(prefix2, host2) {
+>   const network2 = parseNetwork(prefix2);
+>   const address = parseAddress(host2);
+>   if (!network2 || !address || network2.family !== address.family) return false;
+>   const shift = BigInt(bitsOf(network2.family) - network2.length);
+>   return address.value >> shift === network2.value >> shift;
+> }
+> function parseTunnelDestinationPattern(pattern) {
+>   const separator = pattern.lastIndexOf(":");
+>   if (separator <= 0 || separator === pattern.length - 1) return null;
+>   const network2 = pattern.slice(0, separator);
+>   const ports = pattern.slice(separator + 1);
+>   if (!validTunnelNetwork(network2)) return null;
+>   if (ports === "*") return { network: network2, min: 1, max: 65535 };
+>   if (!/^\d{1,5}(?:-\d{1,5})?$/.test(ports)) return null;
+>   const [min4 = 0, max13 = min4] = ports.split("-").map(Number);
+>   if (min4 < 1 || max13 > 65535 || min4 > max13) return null;
+>   return { network: network2, min: min4, max: max13 };
+> }
+> function validTunnelPattern(direction3, pattern) {
+>   return direction3 === "source" ? validTunnelNetwork(pattern) : parseTunnelDestinationPattern(pattern) !== null;
+> }
+> function tunnelDestinationMatches(pattern, host2, port2) {
+>   const rule2 = parseTunnelDestinationPattern(pattern);
+>   return rule2 !== null && port2 >= rule2.min && port2 <= rule2.max && tunnelNetworkContains(rule2.network, host2);
+> }
+> function tunnelTargetBlockReason(host2, port2, isVNC) {
+>   const family3 = (0, import_node_net14.isIP)(host2);
+>   if (family3 === 0) return null;
+>   if (tunnelNetworkContains("0.0.0.0/32", host2) || tunnelNetworkContains("::/128", host2)) return "Wildcard bind address";
+>   if (isVNC && host2 === "127.0.0.1" && port2 === 5900) return null;
+>   for (const { cidr: cidr4, reason: reason5 } of BLOCKED_NETWORKS) {
+>     if (tunnelNetworkContains(cidr4, host2)) return reason5;
+>   }
+>   return null;
+> }
+> var import_node_net14, IPV4_MAPPED_PREFIX, BLOCKED_NETWORKS;
+> var init_tunnelPattern = __esm({
+>   "src/services/tunnelPattern.ts"() {
+>     "use strict";
+>     import_node_net14 = require("net");
+>     IPV4_MAPPED_PREFIX = 0xffffn;
+>     BLOCKED_NETWORKS = [
+>       { cidr: "127.0.0.0/8", reason: "localhost" },
+>       { cidr: "::1/128", reason: "localhost" },
+>       { cidr: "169.254.0.0/16", reason: "link-local / cloud metadata (SSRF prevention)" },
+>       { cidr: "fe80::/10", reason: "link-local" },
+>       { cidr: "fd00:ec2::254/128", reason: "cloud metadata" },
+>       { cidr: "fd20:ce::254/128", reason: "cloud metadata" }
+>     ];
+>   }
+> });
+> 
+680154a680276,680285
+> function onExtraPort(session3, extraPort) {
+>   if (extraPort === null || extraPort === session3.targetPort) return session3;
+>   return { ...session3, scheme: tunnelScheme(session3), targetPort: extraPort, sessionPort: session3.targetPort };
+> }
+> async function destinationRules(session3) {
+>   const rules = await withSystemDbAccessContext(() => getActiveAllowlistPatterns(session3.orgId, session3.deviceSiteId));
+>   const { sessionPort, targetHost, targetPort } = session3;
+>   if (sessionPort === void 0 || !rules.some((rule2) => tunnelDestinationMatches(rule2, targetHost, sessionPort))) return rules;
+>   return [...rules, `${targetHost}:${targetPort}`];
+> }
+680220,680222c680351
+<   const allowlistRules = await withSystemDbAccessContext(
+<     () => getActiveAllowlistPatterns(session3.orgId, session3.deviceSiteId)
+<   );
+---
+>   const allowlistRules = await destinationRules(session3);
+680310a680440
+>     init_tunnelPattern();
+695378c695508
+<   const parsed8 = (0, import_node_net14.isIP)(withoutZone);
+---
+>   const parsed8 = (0, import_node_net15.isIP)(withoutZone);
+695386c695516
+<   const inferred = (0, import_node_net14.isIP)(ipAddress2);
+---
+>   const inferred = (0, import_node_net15.isIP)(ipAddress2);
+695678c695808
+< var import_node_net14, import_drizzle_orm1441, DEVICE_IP_HISTORY_ACTIVE_ROW_LIMIT, IP_HISTORY_LAST_SEEN_REFRESH_MS, IP_HISTORY_MAX_NEW_ROWS_PER_DEVICE_PER_DAY, NEW_ROW_QUOTA_PREFIX, IP_HISTORY_MAX_REPORT_AGE_MS, ASSIGNMENT_TYPES;
+---
+> var import_node_net15, import_drizzle_orm1441, DEVICE_IP_HISTORY_ACTIVE_ROW_LIMIT, IP_HISTORY_LAST_SEEN_REFRESH_MS, IP_HISTORY_MAX_NEW_ROWS_PER_DEVICE_PER_DAY, NEW_ROW_QUOTA_PREFIX, IP_HISTORY_MAX_REPORT_AGE_MS, ASSIGNMENT_TYPES;
+695682c695812
+<     import_node_net14 = require("net");
+---
+>     import_node_net15 = require("net");
+698266a698397,698502
+> // src/services/deviceStream.ts
+> function receiveDeviceStreamData(id7, agentId, data2) {
+>   const stream = deviceStreams.get(id7);
+>   if (stream?.agentId !== agentId) return false;
+>   stream.receive(data2);
+>   return true;
+> }
+> function settleDeviceStreamCommand(commandId, agentId, error2) {
+>   const match = /^tun-(open|data|closed)-([0-9a-f-]{36})(?:-\d+)?$/.exec(commandId);
+>   const stream = match && deviceStreams.get(match[2]);
+>   if (!stream || stream.agentId !== agentId) return false;
+>   if (match[1] === "closed") stream.closedByDevice();
+>   else stream.answered(commandId, error2);
+>   return true;
+> }
+> var import_node_crypto251, import_node_stream11, MAX_PIECE_BYTES2, ANSWER_TIMEOUT_MS, MAX_UNREAD_BYTES, CLOSE_GRACE_MS, deviceStreams, DeviceStream;
+> var init_deviceStream = __esm({
+>   "src/services/deviceStream.ts"() {
+>     "use strict";
+>     import_node_crypto251 = require("crypto");
+>     import_node_stream11 = require("stream");
+>     MAX_PIECE_BYTES2 = 64 * 1024;
+>     ANSWER_TIMEOUT_MS = 15e3;
+>     MAX_UNREAD_BYTES = 32 * 1024 * 1024;
+>     CLOSE_GRACE_MS = 500;
+>     deviceStreams = /* @__PURE__ */ new Map();
+>     DeviceStream = class extends import_node_stream11.Duplex {
+>       constructor(target2) {
+>         super({ allowHalfOpen: false });
+>         this.target = target2;
+>         deviceStreams.set(this.id, this);
+>       }
+>       target;
+>       id = (0, import_node_crypto251.randomUUID)();
+>       sequence = 0;
+>       closeTimer;
+>       waiting = null;
+>       get agentId() {
+>         return this.target.agentId;
+>       }
+>       _construct(callback) {
+>         queueMicrotask(() => {
+>           const { targetHost, targetPort, allowlistRules } = this.target;
+>           this.command(`tun-open-${this.id}`, "tunnel_open", { targetHost, targetPort, tunnelType: "proxy", allowlistRules }, callback);
+>         });
+>       }
+>       _read() {
+>       }
+>       _writev(chunks2, callback) {
+>         const all = Buffer.concat(chunks2.map(({ chunk: chunk9 }) => chunk9));
+>         const sendFrom = (offset2) => {
+>           if (offset2 >= all.length) {
+>             callback();
+>             return;
+>           }
+>           const data2 = all.subarray(offset2, offset2 + MAX_PIECE_BYTES2).toString("base64");
+>           this.command(`tun-data-${this.id}-${++this.sequence}`, "tunnel_data", { data: data2 }, (error2) => {
+>             if (error2) callback(error2);
+>             else sendFrom(offset2 + MAX_PIECE_BYTES2);
+>           });
+>         };
+>         sendFrom(0);
+>       }
+>       _destroy(error2, callback) {
+>         deviceStreams.delete(this.id);
+>         clearTimeout(this.closeTimer);
+>         const { waiting } = this;
+>         this.waiting = null;
+>         clearTimeout(waiting?.timer);
+>         this.target.sendToAgent(this.agentId, {
+>           id: `tun-close-${this.id}`,
+>           type: "tunnel_close",
+>           payload: { tunnelId: this.id }
+>         });
+>         callback(error2);
+>       }
+>       receive(data2) {
+>         if (this.destroyed || this.readableEnded) return;
+>         this.push(Buffer.from(data2));
+>         if (this.readableLength > MAX_UNREAD_BYTES) this.destroy(new Error("the browser does not keep up"));
+>       }
+>       answered(commandId, error2) {
+>         if (this.waiting?.commandId !== commandId) return;
+>         this.waiting.settle(error2 === void 0 ? void 0 : new Error(error2));
+>       }
+>       closedByDevice() {
+>         this.closeTimer = setTimeout(() => this.push(null), CLOSE_GRACE_MS);
+>       }
+>       command(commandId, type, payload2, done) {
+>         const settle4 = (error2) => {
+>           clearTimeout(this.waiting?.timer);
+>           this.waiting = null;
+>           done(error2);
+>         };
+>         this.waiting = {
+>           commandId,
+>           settle: settle4,
+>           timer: setTimeout(() => settle4(new Error("the agent did not answer")), ANSWER_TIMEOUT_MS)
+>         };
+>         const sent = this.target.sendToAgent(this.agentId, { id: commandId, type, payload: { tunnelId: this.id, ...payload2 } });
+>         if (!sent) settle4(new Error("the agent is not connected"));
+>       }
+>     };
+>   }
+> });
+> 
+698645c698881
+<   return expected.length === actual.length && (0, import_node_crypto251.timingSafeEqual)(Buffer.from(expected), Buffer.from(actual));
+---
+>   return expected.length === actual.length && (0, import_node_crypto252.timingSafeEqual)(Buffer.from(expected), Buffer.from(actual));
+698681c698917
+< var import_node_crypto251, WIRE_TO_SOURCE_KIND, SOURCE_TO_WIRE_KIND, sha25610, discoverySourceContextKey;
+---
+> var import_node_crypto252, WIRE_TO_SOURCE_KIND, SOURCE_TO_WIRE_KIND, sha25610, discoverySourceContextKey;
+698685c698921
+<     import_node_crypto251 = require("crypto");
+---
+>     import_node_crypto252 = require("crypto");
+698689c698925
+<     sha25610 = (text238) => (0, import_node_crypto251.createHash)("sha256").update(text238).digest("hex");
+---
+>     sha25610 = (text238) => (0, import_node_crypto252.createHash)("sha256").update(text238).digest("hex");
+698696c698932
+<   return (0, import_node_crypto252.createHash)("sha256").update(JSON.stringify([
+---
+>   return (0, import_node_crypto253.createHash)("sha256").update(JSON.stringify([
+698707c698943
+<   return (0, import_node_crypto252.createHash)("sha256").update(JSON.stringify(["topology-discovery-dispatch-epoch-v1", root.producerEpoch, root.configurationRevision, configurationGeneration])).digest("hex");
+---
+>   return (0, import_node_crypto253.createHash)("sha256").update(JSON.stringify(["topology-discovery-dispatch-epoch-v1", root.producerEpoch, root.configurationRevision, configurationGeneration])).digest("hex");
+698714c698950
+<   const family3 = (0, import_node_net15.isIP)(address);
+---
+>   const family3 = (0, import_node_net16.isIP)(address);
+698717c698953
+<   const included = new import_node_net15.BlockList();
+---
+>   const included = new import_node_net16.BlockList();
+698720c698956
+<     const netFamily = (0, import_node_net15.isIP)(network2 ?? "");
+---
+>     const netFamily = (0, import_node_net16.isIP)(network2 ?? "");
+698727c698963
+<   const excluded2 = new import_node_net15.BlockList();
+---
+>   const excluded2 = new import_node_net16.BlockList();
+698729c698965
+<     const f = (0, import_node_net15.isIP)(entry4);
+---
+>     const f = (0, import_node_net16.isIP)(entry4);
+698837c699073
+< var import_node_crypto252, import_node_net15, import_drizzle_orm1456, import_zod381, DISCOVERY_TOPOLOGY_PROTOCOLS, DISCOVERY_TOPOLOGY_CONTEXTS, DISCOVERY_TOPOLOGY_DEADLINE_MS, DISCOVERY_TOPOLOGY_COMPLETED_GRACE_MS, MAX_INCLUDED, MAX_EXCLUDED, uuid316, hex642, discoveryTopologyDispatchSchema, trimmedSorted, NO_DISCOVERY_TARGETS;
+---
+> var import_node_crypto253, import_node_net16, import_drizzle_orm1456, import_zod381, DISCOVERY_TOPOLOGY_PROTOCOLS, DISCOVERY_TOPOLOGY_CONTEXTS, DISCOVERY_TOPOLOGY_DEADLINE_MS, DISCOVERY_TOPOLOGY_COMPLETED_GRACE_MS, MAX_INCLUDED, MAX_EXCLUDED, uuid316, hex642, discoveryTopologyDispatchSchema, trimmedSorted, NO_DISCOVERY_TARGETS;
+698841,698842c699077,699078
+<     import_node_crypto252 = require("crypto");
+<     import_node_net15 = require("net");
+---
+>     import_node_crypto253 = require("crypto");
+>     import_node_net16 = require("net");
+698885,698886c699121,699122
+<   const scanned = new Set(hosts.map((h) => h.ip).filter((ip) => (0, import_node_net16.isIP)(ip) !== 0));
+<   const kept = adjacency.filter((block3) => (0, import_node_net16.isIP)(block3.sourceDeviceIp) !== 0 && scanned.has(block3.sourceDeviceIp) && isDiscoveryTargetAuthorized(block3.sourceDeviceIp, targets2));
+---
+>   const scanned = new Set(hosts.map((h) => h.ip).filter((ip) => (0, import_node_net17.isIP)(ip) !== 0));
+>   const kept = adjacency.filter((block3) => (0, import_node_net17.isIP)(block3.sourceDeviceIp) !== 0 && scanned.has(block3.sourceDeviceIp) && isDiscoveryTargetAuthorized(block3.sourceDeviceIp, targets2));
+699174c699410
+< var import_node_net16, import_drizzle_orm1457, db32, MEASURED_EDGE_AGEOUT_FLOOR_MS, MAX_MACS_PER_ACCESS_PORT;
+---
+> var import_node_net17, import_drizzle_orm1457, db32, MEASURED_EDGE_AGEOUT_FLOOR_MS, MAX_MACS_PER_ACCESS_PORT;
+699178c699414
+<     import_node_net16 = require("net");
+---
+>     import_node_net17 = require("net");
+705990a706227,706231
+>     if (settleDeviceStreamCommand(
+>       result8.commandId,
+>       agentId,
+>       result8.status === "completed" ? void 0 : result8.error || result8.stderr || "the agent refused"
+>     )) return "handled";
+706725a706967
+>             if (receiveDeviceStreamData(tunnelId, agentId, buf.subarray(37))) return;
+708122c708364
+< var import_hono18, import_zod384, import_drizzle_orm1473, import_crypto43, import_node_net17, AGENT_WS_CAPABILITIES, VALID_MONITOR_STATUSES, MAX_DESKTOP_SESSION_ID_BYTES, TERMINAL_TRANSITION_FAMILIES_ON_VALIDATION_FAILURE, activeConnections, PARTNER_TRUST_CHANGED_CHANNEL, partnerTrustSubscriber, partnerTrustSubscriptionPromise, agentCredentialSubscriber, agentCredentialSubscriptionPromise, AGENT_CREDENTIAL_RECHECK_TTL_MS, AGENT_CREDENTIAL_RECHECK_TIMEOUT_MS, AGENT_CREDENTIAL_RECHECK_GRACE_MS, AGENT_CREDENTIAL_DENIED_CLOSE_REASON, AGENT_CREDENTIAL_UNVERIFIED_CLOSE_REASON, AGENT_IDENTITY_CHANGED_CLOSE_CODE, AGENT_IDENTITY_CHANGED_CLOSE_REASON, AGENT_CREDENTIAL_DENIED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_REASON, WS_READY_STATE_OPEN, AGENT_CREDENTIAL_UNKNOWN_WARN_INTERVAL_MS, AGENT_CREDENTIAL_RECHECK_UNKNOWN_RETRY_MS, AGENT_CREDENTIAL_SUBSCRIBE_TIMEOUT_MS, AGENT_CREDENTIAL_REVOKED_CLOSE_REASON, agentSocketEpochs, lastAgentSocketEpoch, agentPingStates, AGENT_PING_INTERVAL_MS, AGENT_PONG_TIMEOUT_MS, VAULT_AUTO_SYNC_SNAPSHOT_FRESHNESS_MS, MONITOR_COMMAND_TYPES, commandResultSchema4, tunnelHttpResultSchema, MAX_PRECISE_RESULT_MEASURE_BYTES, MAX_ECHOED_FIELD_CHARS, MAX_ECHOED_ISSUES, ipHistoryEntrySchema, heartbeatMessageSchema, terminalOutputSchema, backupProgressMessageSchema, revocationLeaseRenewSchema, commandProgressMessageSchema, agentMessageSchema, WS_AUDIT_REQUEST, unverifiedLifecycleRecheckWarnedAt, NO_CERTIFICATE_ASSERTION, TERMINAL_DEVICE_STATUSES2, WS_RATE_WINDOW_SECONDS, WS_RATE_MAX_CONNECTIONS, WS_RATE_WINDOW_MS, wsConnTimestamps, MISSING_BEARER_WARN_DEBOUNCE_MS, MISSING_BEARER_WARN_MAX_TRACKED, MISSING_BEARER_WELL_FORMED_ID, MISSING_BEARER_MALFORMED_KEY, missingBearerWarnedAt, missingBearerPeriodStartedAt, missingBearerLinesThisPeriod, missingBearerSuppressedThisPeriod, missingBearerCountTimer, TERMINAL_OUTPUT_MAX_BYTES, SESSION_ID_MIN, SESSION_ID_MAX, terminalOutputFastPathSchema, terminalCommandResultSchema, desktopCommandResultSchema, UNREADABLE_DESKTOP_START_MESSAGE, TERMINAL_OUTPUT_OWNER_CACHE_TTL_MS, TERMINAL_OUTPUT_OWNER_CACHE_MAX_ENTRIES, terminalOutputOwnerCache, CROSS_TENANT_DROP_SUSPEND_THRESHOLD, CROSS_TENANT_DROP_WARN_THRESHOLD, CROSS_TENANT_DROP_WINDOW_MS, crossTenantDrops, AGENT_WS_SOCKET_KEY, AGENT_SOCKET_REVALIDATE_BATCH, AGENT_SOCKET_BATCH_EXPIRED;
+---
+> var import_hono18, import_zod384, import_drizzle_orm1473, import_crypto43, import_node_net18, AGENT_WS_CAPABILITIES, VALID_MONITOR_STATUSES, MAX_DESKTOP_SESSION_ID_BYTES, TERMINAL_TRANSITION_FAMILIES_ON_VALIDATION_FAILURE, activeConnections, PARTNER_TRUST_CHANGED_CHANNEL, partnerTrustSubscriber, partnerTrustSubscriptionPromise, agentCredentialSubscriber, agentCredentialSubscriptionPromise, AGENT_CREDENTIAL_RECHECK_TTL_MS, AGENT_CREDENTIAL_RECHECK_TIMEOUT_MS, AGENT_CREDENTIAL_RECHECK_GRACE_MS, AGENT_CREDENTIAL_DENIED_CLOSE_REASON, AGENT_CREDENTIAL_UNVERIFIED_CLOSE_REASON, AGENT_IDENTITY_CHANGED_CLOSE_CODE, AGENT_IDENTITY_CHANGED_CLOSE_REASON, AGENT_CREDENTIAL_DENIED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_REASON, WS_READY_STATE_OPEN, AGENT_CREDENTIAL_UNKNOWN_WARN_INTERVAL_MS, AGENT_CREDENTIAL_RECHECK_UNKNOWN_RETRY_MS, AGENT_CREDENTIAL_SUBSCRIBE_TIMEOUT_MS, AGENT_CREDENTIAL_REVOKED_CLOSE_REASON, agentSocketEpochs, lastAgentSocketEpoch, agentPingStates, AGENT_PING_INTERVAL_MS, AGENT_PONG_TIMEOUT_MS, VAULT_AUTO_SYNC_SNAPSHOT_FRESHNESS_MS, MONITOR_COMMAND_TYPES, commandResultSchema4, tunnelHttpResultSchema, MAX_PRECISE_RESULT_MEASURE_BYTES, MAX_ECHOED_FIELD_CHARS, MAX_ECHOED_ISSUES, ipHistoryEntrySchema, heartbeatMessageSchema, terminalOutputSchema, backupProgressMessageSchema, revocationLeaseRenewSchema, commandProgressMessageSchema, agentMessageSchema, WS_AUDIT_REQUEST, unverifiedLifecycleRecheckWarnedAt, NO_CERTIFICATE_ASSERTION, TERMINAL_DEVICE_STATUSES2, WS_RATE_WINDOW_SECONDS, WS_RATE_MAX_CONNECTIONS, WS_RATE_WINDOW_MS, wsConnTimestamps, MISSING_BEARER_WARN_DEBOUNCE_MS, MISSING_BEARER_WARN_MAX_TRACKED, MISSING_BEARER_WELL_FORMED_ID, MISSING_BEARER_MALFORMED_KEY, missingBearerWarnedAt, missingBearerPeriodStartedAt, missingBearerLinesThisPeriod, missingBearerSuppressedThisPeriod, missingBearerCountTimer, TERMINAL_OUTPUT_MAX_BYTES, SESSION_ID_MIN, SESSION_ID_MAX, terminalOutputFastPathSchema, terminalCommandResultSchema, desktopCommandResultSchema, UNREADABLE_DESKTOP_START_MESSAGE, TERMINAL_OUTPUT_OWNER_CACHE_TTL_MS, TERMINAL_OUTPUT_OWNER_CACHE_MAX_ENTRIES, terminalOutputOwnerCache, CROSS_TENANT_DROP_SUSPEND_THRESHOLD, CROSS_TENANT_DROP_WARN_THRESHOLD, CROSS_TENANT_DROP_WINDOW_MS, crossTenantDrops, AGENT_WS_SOCKET_KEY, AGENT_SOCKET_REVALIDATE_BATCH, AGENT_SOCKET_BATCH_EXPIRED;
+708151c708393
+<     import_node_net17 = require("net");
+---
+>     import_node_net18 = require("net");
+708191a708434
+>     init_deviceStream();
+708297c708540
+<           return (0, import_node_net17.isIP)(withoutZone) !== 0;
+---
+>           return (0, import_node_net18.isIP)(withoutZone) !== 0;
+709210c709453
+<   return (0, import_node_crypto255.createHash)("sha256").update(token3).digest("hex");
+---
+>   return (0, import_node_crypto256.createHash)("sha256").update(token3).digest("hex");
+709262c709505
+< var import_node_crypto255, import_nanoid5, PASSWORD_RESET_GRANT_TTL_SECONDS;
+---
+> var import_node_crypto256, import_nanoid5, PASSWORD_RESET_GRANT_TTL_SECONDS;
+709266c709509
+<     import_node_crypto255 = require("crypto");
+---
+>     import_node_crypto256 = require("crypto");
+711789c712032
+<   return new import_node_stream11.Transform({
+---
+>   return new import_node_stream12.Transform({
+711799,711800c712042,712043
+<   const raw = import_node_stream11.Readable.from([buffer]);
+<   const input2 = gzipped ? (0, import_node_stream11.pipeline)(raw, (0, import_node_zlib5.createGunzip)(), byteLimit(ASN_MAX_DECOMPRESSED_BYTES), () => void 0) : raw;
+---
+>   const raw = import_node_stream12.Readable.from([buffer]);
+>   const input2 = gzipped ? (0, import_node_stream12.pipeline)(raw, (0, import_node_zlib5.createGunzip)(), byteLimit(ASN_MAX_DECOMPRESSED_BYTES), () => void 0) : raw;
+711811c712054
+<   return `asn-${(0, import_node_crypto260.createHash)("sha256").update(url).digest("hex").slice(0, 16)}.db`;
+---
+>   return `asn-${(0, import_node_crypto261.createHash)("sha256").update(url).digest("hex").slice(0, 16)}.db`;
+711936c712179
+< var import_node_crypto260, import_node_fs10, import_node_os9, import_node_path18, import_node_readline, import_node_stream11, import_node_zlib5, HOUR_MS10, DAY_MS40, TOR_TTL_MS, LIST_TTL_MS, TOR_MAX_AGE_MS, LIST_MAX_AGE_MS, RETRY_AFTER_FAILURE_MS, SMALL_DOWNLOAD_TIMEOUT_MS, ASN_DOWNLOAD_TIMEOUT_MS, MAX_REDIRECTS, TOR_MAX_BYTES, HOSTING_MAX_BYTES, ASN_MAX_BYTES, ASN_MAX_DECOMPRESSED_BYTES, SHRINK_FLOOR, TOR_MIN_ENTRIES, HOSTING_MIN_ENTRIES, ASN_MIN_RANGES, OFFLINE_STATUS_REDIS_KEY, STATUS_TTL_SECONDS, SNAPSHOT_HOSTING, cacheDir, state;
+---
+> var import_node_crypto261, import_node_fs10, import_node_os9, import_node_path18, import_node_readline, import_node_stream12, import_node_zlib5, HOUR_MS10, DAY_MS40, TOR_TTL_MS, LIST_TTL_MS, TOR_MAX_AGE_MS, LIST_MAX_AGE_MS, RETRY_AFTER_FAILURE_MS, SMALL_DOWNLOAD_TIMEOUT_MS, ASN_DOWNLOAD_TIMEOUT_MS, MAX_REDIRECTS, TOR_MAX_BYTES, HOSTING_MAX_BYTES, ASN_MAX_BYTES, ASN_MAX_DECOMPRESSED_BYTES, SHRINK_FLOOR, TOR_MIN_ENTRIES, HOSTING_MIN_ENTRIES, ASN_MIN_RANGES, OFFLINE_STATUS_REDIS_KEY, STATUS_TTL_SECONDS, SNAPSHOT_HOSTING, cacheDir, state;
+711940c712183
+<     import_node_crypto260 = require("crypto");
+---
+>     import_node_crypto261 = require("crypto");
+711945c712188
+<     import_node_stream11 = require("stream");
+---
+>     import_node_stream12 = require("stream");
+712002c712245
+<   const version2 = (0, import_node_net18.isIP)(ip);
+---
+>   const version2 = (0, import_node_net19.isIP)(ip);
+712101c712344
+< var import_node_net18, import_bullmq54, CACHE_TTL_SECONDS2, FETCH_TIMEOUT_MS2, OFFLINE_WAIT_MS, ABUSE_SIGNALS_QUEUE, queue26;
+---
+> var import_node_net19, import_bullmq54, CACHE_TTL_SECONDS2, FETCH_TIMEOUT_MS2, OFFLINE_WAIT_MS, ABUSE_SIGNALS_QUEUE, queue26;
+712105c712348
+<     import_node_net18 = require("net");
+---
+>     import_node_net19 = require("net");
+713101c713344
+<   return (0, import_node_crypto262.createHash)("sha256").update(value).digest("hex");
+---
+>   return (0, import_node_crypto263.createHash)("sha256").update(value).digest("hex");
+713117c713360
+< var import_node_crypto262, CLEARED_AGENT_CREDENTIALS, SHA256_HEX_DIGEST;
+---
+> var import_node_crypto263, CLEARED_AGENT_CREDENTIALS, SHA256_HEX_DIGEST;
+713121c713364
+<     import_node_crypto262 = require("crypto");
+---
+>     import_node_crypto263 = require("crypto");
+713457c713700
+<   return `${DEPLOY_KEY_PREFIX}${(0, import_node_crypto263.randomBytes)(32).toString("hex")}`;
+---
+>   return `${DEPLOY_KEY_PREFIX}${(0, import_node_crypto264.randomBytes)(32).toString("hex")}`;
+713468c713711
+< var import_node_crypto263, DEPLOY_KEY_PREFIX, DEPLOY_KEY_PATTERN;
+---
+> var import_node_crypto264, DEPLOY_KEY_PREFIX, DEPLOY_KEY_PATTERN;
+713472c713715
+<     import_node_crypto263 = require("crypto");
+---
+>     import_node_crypto264 = require("crypto");
+714589c714832
+<     generation: (0, import_node_crypto264.randomUUID)(),
+---
+>     generation: (0, import_node_crypto265.randomUUID)(),
+714613c714856
+<       changes.push({ generation: (0, import_node_crypto264.randomUUID)(), relationshipId: support.relationshipId, producerEpoch: support.producerEpoch, sequence: confirmed ? source.confirmedSequence : support.sequence, contentDigest: support.contentDigest, inputRevision: "0", lifecycle: "archived", effectiveAt: support.effectiveAt.toISOString(), freshUntil: freshUntil.toISOString() });
+---
+>       changes.push({ generation: (0, import_node_crypto265.randomUUID)(), relationshipId: support.relationshipId, producerEpoch: support.producerEpoch, sequence: confirmed ? source.confirmedSequence : support.sequence, contentDigest: support.contentDigest, inputRevision: "0", lifecycle: "archived", effectiveAt: support.effectiveAt.toISOString(), freshUntil: freshUntil.toISOString() });
+714623c714866
+< var import_node_crypto264, import_drizzle_orm1521;
+---
+> var import_node_crypto265, import_drizzle_orm1521;
+714627c714870
+<     import_node_crypto264 = require("crypto");
+---
+>     import_node_crypto265 = require("crypto");
+715395c715638
+<   return (0, import_node_crypto278.createHmac)("sha256", key18).update(`${SEAL_SIGNATURE_DOMAIN}${serializedBody}`).digest();
+---
+>   return (0, import_node_crypto279.createHmac)("sha256", key18).update(`${SEAL_SIGNATURE_DOMAIN}${serializedBody}`).digest();
+715422c715665
+<     return expected.length === supplied.length && (0, import_node_crypto278.timingSafeEqual)(expected, supplied);
+---
+>     return expected.length === supplied.length && (0, import_node_crypto279.timingSafeEqual)(expected, supplied);
+715544c715787
+< var import_node_crypto278, import_bullmq56, UNIFI_TELEMETRY_QUEUE, UNIFI_TELEMETRY_JOB_MAX_AGE_SECONDS, SEAL_CLOCK_SKEW_MS, queue28, SEAL_KEY_DOMAIN, SEAL_SIGNATURE_DOMAIN, SEAL_PATTERN2, MAX_LOGGED_IDS, UNMAPPED_LOG_INTERVAL_MS, lastUnmappedLog, workerInstance;
+---
+> var import_node_crypto279, import_bullmq56, UNIFI_TELEMETRY_QUEUE, UNIFI_TELEMETRY_JOB_MAX_AGE_SECONDS, SEAL_CLOCK_SKEW_MS, queue28, SEAL_KEY_DOMAIN, SEAL_SIGNATURE_DOMAIN, SEAL_PATTERN2, MAX_LOGGED_IDS, UNMAPPED_LOG_INTERVAL_MS, lastUnmappedLog, workerInstance;
+715548c715791
+<     import_node_crypto278 = require("crypto");
+---
+>     import_node_crypto279 = require("crypto");
+715710c715953
+< var import_node_crypto279, import_drizzle_orm1587, import_zod413, hash, uuid317, AUTHORITY_KEY2, unifiHostKey, collectorColumns, unifiTopologyAuthority, collectorRevisionChanged;
+---
+> var import_node_crypto280, import_drizzle_orm1587, import_zod413, hash, uuid317, AUTHORITY_KEY2, unifiHostKey, collectorColumns, unifiTopologyAuthority, collectorRevisionChanged;
+715714c715957
+<     import_node_crypto279 = require("crypto");
+---
+>     import_node_crypto280 = require("crypto");
+715722c715965
+<     hash = (...parts2) => (0, import_node_crypto279.createHash)("sha256").update(JSON.stringify(parts2)).digest("hex");
+---
+>     hash = (...parts2) => (0, import_node_crypto280.createHash)("sha256").update(JSON.stringify(parts2)).digest("hex");
+719070c719313
+<   return (0, import_node_crypto288.randomBytes)(32).toString("hex");
+---
+>   return (0, import_node_crypto289.randomBytes)(32).toString("hex");
+719141c719384
+< var import_node_crypto288, import_drizzle_orm1663, PROVISION_HANDLE_TOKEN_PATTERN;
+---
+> var import_node_crypto289, import_drizzle_orm1663, PROVISION_HANDLE_TOKEN_PATTERN;
+719145c719388
+<     import_node_crypto288 = require("crypto");
+---
+>     import_node_crypto289 = require("crypto");
+719496c719739
+<   const hash2 = (0, import_node_crypto292.createHash)("sha256");
+---
+>   const hash2 = (0, import_node_crypto293.createHash)("sha256");
+721036c721279
+< var import_promises25, import_node_fs15, import_node_crypto292, import_node_path24, import_promises26, import_drizzle_orm1708, MAX_RELEASE_MANIFEST_BYTES, MAX_CHECKSUMS_BYTES, MAX_RELEASE_API_JSON_BYTES, RELEASE_FETCH_TIMEOUT_MS, GH_PLATFORM_MAP, ServerOnlyReleaseError, AGENT_TARGETS, USER_HELPER_TARGETS, WATCHDOG_TARGETS, BACKUP_TARGETS, PLATFORM_MAP, warnedMinOsMissingAssets, warnedRefusedManifestAssets, DEFERRED_SYNC_RETRY_MS, binarySyncDeferred, deferredRetryTimer, deferredRetryInFlight, deferredWriteRefusals, DEFERRED_REFUSAL_REMINDER_EVERY, propagateReadOnlyFailures, GITHUB_SYNC_RETRY_DELAYS_MS, TRANSIENT_NETWORK_CODES, TRANSIENT_NETWORK_MESSAGES, TRANSIENT_GITHUB_STATUS, githubSyncRetryTimer, githubSyncRetryRunning, githubSyncRetryStopped, keepKnownMinOs;
+---
+> var import_promises25, import_node_fs15, import_node_crypto293, import_node_path24, import_promises26, import_drizzle_orm1708, MAX_RELEASE_MANIFEST_BYTES, MAX_CHECKSUMS_BYTES, MAX_RELEASE_API_JSON_BYTES, RELEASE_FETCH_TIMEOUT_MS, GH_PLATFORM_MAP, ServerOnlyReleaseError, AGENT_TARGETS, USER_HELPER_TARGETS, WATCHDOG_TARGETS, BACKUP_TARGETS, PLATFORM_MAP, warnedMinOsMissingAssets, warnedRefusedManifestAssets, DEFERRED_SYNC_RETRY_MS, binarySyncDeferred, deferredRetryTimer, deferredRetryInFlight, deferredWriteRefusals, DEFERRED_REFUSAL_REMINDER_EVERY, propagateReadOnlyFailures, GITHUB_SYNC_RETRY_DELAYS_MS, TRANSIENT_NETWORK_CODES, TRANSIENT_NETWORK_MESSAGES, TRANSIENT_GITHUB_STATUS, githubSyncRetryTimer, githubSyncRetryRunning, githubSyncRetryStopped, keepKnownMinOs;
+721042c721285
+<     import_node_crypto292 = require("crypto");
+---
+>     import_node_crypto293 = require("crypto");
+721239c721482
+<       const publicKey = (0, import_node_crypto293.createPublicKey)({
+---
+>       const publicKey = (0, import_node_crypto294.createPublicKey)({
+721244c721487
+<       return (0, import_node_crypto293.verify)(
+---
+>       return (0, import_node_crypto294.verify)(
+721269,721270c721512,721513
+<     const publicKey = (0, import_node_crypto293.createPublicKey)({ key: spki, format: "der", type: "spki" });
+<     return (0, import_node_crypto293.verify)(
+---
+>     const publicKey = (0, import_node_crypto294.createPublicKey)({ key: spki, format: "der", type: "spki" });
+>     return (0, import_node_crypto294.verify)(
+721452c721695
+< var import_hono144, import_zod452, import_node_crypto293, import_drizzle_orm1710, OFFICIAL_MANIFEST_SIGNING_KEY_ID, PLATFORM_MAP2, agentVersionRoutes, requireAgentVersionAdmin, platformEnum, architectureEnum, componentEnum, editionEnum, latestQuerySchema, effectiveVersionsQuerySchema, downloadParamsSchema, downloadQuerySchema2, createVersionSchema2, promoteSchema;
+---
+> var import_hono144, import_zod452, import_node_crypto294, import_drizzle_orm1710, OFFICIAL_MANIFEST_SIGNING_KEY_ID, PLATFORM_MAP2, agentVersionRoutes, requireAgentVersionAdmin, platformEnum, architectureEnum, componentEnum, editionEnum, latestQuerySchema, effectiveVersionsQuerySchema, downloadParamsSchema, downloadQuerySchema2, createVersionSchema2, promoteSchema;
+721459c721702
+<     import_node_crypto293 = require("crypto");
+---
+>     import_node_crypto294 = require("crypto");
+722453c722696
+<   const expected = `sha256=${(0, import_node_crypto297.createHmac)("sha256", i2.secret).update(`${timestamp279}.${i2.payload}`).digest("hex")}`;
+---
+>   const expected = `sha256=${(0, import_node_crypto298.createHmac)("sha256", i2.secret).update(`${timestamp279}.${i2.payload}`).digest("hex")}`;
+722457c722700
+<   if (expectedBuffer.length !== providedBuffer.length || !(0, import_node_crypto297.timingSafeEqual)(expectedBuffer, providedBuffer)) {
+---
+>   if (expectedBuffer.length !== providedBuffer.length || !(0, import_node_crypto298.timingSafeEqual)(expectedBuffer, providedBuffer)) {
+722460c722703
+<   return { ok: true, signatureDigest: (0, import_node_crypto297.createHash)("sha256").update(normalized3).digest("hex") };
+---
+>   return { ok: true, signatureDigest: (0, import_node_crypto298.createHash)("sha256").update(normalized3).digest("hex") };
+722462c722705
+< var import_node_crypto297;
+---
+> var import_node_crypto298;
+722466c722709
+<     import_node_crypto297 = require("crypto");
+---
+>     import_node_crypto298 = require("crypto");
+722827c723070
+<   const secret2 = `${FLOW_WEBHOOK_SECRET_PREFIX}${(0, import_node_crypto298.randomBytes)(32).toString("base64url")}`;
+---
+>   const secret2 = `${FLOW_WEBHOOK_SECRET_PREFIX}${(0, import_node_crypto299.randomBytes)(32).toString("base64url")}`;
+722866c723109
+< var import_node_crypto298, import_drizzle_orm1728, FLOW_WEBHOOK_SECRET_SPEC, FLOW_WEBHOOK_SECRET_PREFIX;
+---
+> var import_node_crypto299, import_drizzle_orm1728, FLOW_WEBHOOK_SECRET_SPEC, FLOW_WEBHOOK_SECRET_PREFIX;
+722870c723113
+<     import_node_crypto298 = require("crypto");
+---
+>     import_node_crypto299 = require("crypto");
+722913c723156
+<     if (!(0, import_node_crypto299.timingSafeEqual)(sha25613(token3), sha25613(i2.secret))) return { ok: false, reason: "bad_token" };
+---
+>     if (!(0, import_node_crypto300.timingSafeEqual)(sha25613(token3), sha25613(i2.secret))) return { ok: false, reason: "bad_token" };
+722920c723163
+< var import_node_crypto299, HMAC_FAILURE, sha25613;
+---
+> var import_node_crypto300, HMAC_FAILURE, sha25613;
+722924c723167
+<     import_node_crypto299 = require("crypto");
+---
+>     import_node_crypto300 = require("crypto");
+722934c723177
+<     sha25613 = (value) => (0, import_node_crypto299.createHash)("sha256").update(value, "utf8").digest();
+---
+>     sha25613 = (value) => (0, import_node_crypto300.createHash)("sha256").update(value, "utf8").digest();
+723036c723279
+<     bodySha256: (0, import_node_crypto300.createHash)("sha256").update(i2.rawBody, "utf8").digest("hex"),
+---
+>     bodySha256: (0, import_node_crypto301.createHash)("sha256").update(i2.rawBody, "utf8").digest("hex"),
+723088c723331
+<       dedupeKey: facts.deliveryId ? `webhook:${facts.deliveryId}` : facts.signatureDigest ? `webhook:sig:${facts.signatureDigest}` : `webhook:nokey:${(0, import_node_crypto300.randomUUID)()}`,
+---
+>       dedupeKey: facts.deliveryId ? `webhook:${facts.deliveryId}` : facts.signatureDigest ? `webhook:sig:${facts.signatureDigest}` : `webhook:nokey:${(0, import_node_crypto301.randomUUID)()}`,
+723127c723370
+< var import_node_crypto300, import_drizzle_orm1729, UUID_RE72, UNAUTHORIZED, ENVELOPE_SLACK_BYTES;
+---
+> var import_node_crypto301, import_drizzle_orm1729, UUID_RE72, UNAUTHORIZED, ENVELOPE_SLACK_BYTES;
+723131c723374
+<     import_node_crypto300 = require("crypto");
+---
+>     import_node_crypto301 = require("crypto");
+723568c723811
+< var import_node_crypto301, UNCONVERTIBLE, fail9, sha2, VOLATILE_ACTION_KEYS;
+---
+> var import_node_crypto302, UNCONVERTIBLE, fail9, sha2, VOLATILE_ACTION_KEYS;
+723572c723815
+<     import_node_crypto301 = require("crypto");
+---
+>     import_node_crypto302 = require("crypto");
+723589c723832
+<     sha2 = (s) => (0, import_node_crypto301.createHash)("sha256").update(s).digest("hex");
+---
+>     sha2 = (s) => (0, import_node_crypto302.createHash)("sha256").update(s).digest("hex");
+726532c726775
+<     const claimId = op.mode === "renew" ? op.claimId : client4 ? (0, import_node_crypto302.randomUUID)() : null;
+---
+>     const claimId = op.mode === "renew" ? op.claimId : client4 ? (0, import_node_crypto303.randomUUID)() : null;
+726602c726845
+< var import_node_crypto302, import_zod473, PRESENCE_TTL_SECONDS, storedPresence, PRESENCE_HELPERS, CLAIM_PRESENCE, CLEAR_IF_HOLDER;
+---
+> var import_node_crypto303, import_zod473, PRESENCE_TTL_SECONDS, storedPresence, PRESENCE_HELPERS, CLAIM_PRESENCE, CLEAR_IF_HOLDER;
+726606c726849
+<     import_node_crypto302 = require("crypto");
+---
+>     import_node_crypto303 = require("crypto");
+727697c727940
+<   return `SHA256:${(0, import_node_crypto307.createHash)("sha256").update(key18).digest("base64").replace(/=+$/, "")}`;
+---
+>   return `SHA256:${(0, import_node_crypto308.createHash)("sha256").update(key18).digest("base64").replace(/=+$/, "")}`;
+727730c727973
+<   return left.length === right.length && (0, import_node_crypto307.timingSafeEqual)(left, right);
+---
+>   return left.length === right.length && (0, import_node_crypto308.timingSafeEqual)(left, right);
+728249c728492
+< var import_node_crypto307, import_node_dns3, import_promises27, import_node_os10, import_node_path25, import_drizzle_orm1793, import_ssh2_sftp_client, import_node_stream_zip, TABLE3, CREDENTIALS_COLUMN3, SFTP_MASKED_SECRET, REGION_HOSTS, SFTP_PORT, CONNECT_TIMEOUT_MS, DOWNLOAD_TIMEOUT_MS, MAX_ZIP_BYTES, MAX_UNCOMPRESSED_BYTES, UPSERT_BATCH_SIZE, SFTP_ERROR_STATUS, TdSynnexSftpError;
+---
+> var import_node_crypto308, import_node_dns3, import_promises27, import_node_os10, import_node_path25, import_drizzle_orm1793, import_ssh2_sftp_client, import_node_stream_zip, TABLE3, CREDENTIALS_COLUMN3, SFTP_MASKED_SECRET, REGION_HOSTS, SFTP_PORT, CONNECT_TIMEOUT_MS, DOWNLOAD_TIMEOUT_MS, MAX_ZIP_BYTES, MAX_UNCOMPRESSED_BYTES, UPSERT_BATCH_SIZE, SFTP_ERROR_STATUS, TdSynnexSftpError;
+728253c728496
+<     import_node_crypto307 = require("crypto");
+---
+>     import_node_crypto308 = require("crypto");
+728471c728714
+<   const fallbackId = `sha256:${(0, import_node_crypto308.createHash)("sha256").update(`${extractEmail(b.sender || b.from || "")}
+---
+>   const fallbackId = `sha256:${(0, import_node_crypto309.createHash)("sha256").update(`${extractEmail(b.sender || b.from || "")}
+728613c728856
+< var import_node_crypto308, MailgunInboundProvider, MAILGUN_AUTHSERV_DOMAIN, PROVIDER_STAMP_UNREADABLE;
+---
+> var import_node_crypto309, MailgunInboundProvider, MAILGUN_AUTHSERV_DOMAIN, PROVIDER_STAMP_UNREADABLE;
+728617c728860
+<     import_node_crypto308 = require("crypto");
+---
+>     import_node_crypto309 = require("crypto");
+728630c728873
+<         const expected = (0, import_node_crypto308.createHmac)("sha256", key18).update(timestamp279 + token3).digest("hex");
+---
+>         const expected = (0, import_node_crypto309.createHmac)("sha256", key18).update(timestamp279 + token3).digest("hex");
+728633c728876
+<         if (!(a.length === b.length && (0, import_node_crypto308.timingSafeEqual)(a, b))) return false;
+---
+>         if (!(a.length === b.length && (0, import_node_crypto309.timingSafeEqual)(a, b))) return false;
+728722c728965
+<   const sha25617 = (0, import_node_crypto309.createHash)("sha256").update(buffer).digest("hex");
+---
+>   const sha25617 = (0, import_node_crypto310.createHash)("sha256").update(buffer).digest("hex");
+728726c728969
+<     stored2 = await putBlob({ prefix: QUOTE_ACCEPTANCE_EVIDENCE_PREFIX, id: (0, import_node_crypto309.randomUUID)(), buffer, contentType, sha256: sha25617 });
+---
+>     stored2 = await putBlob({ prefix: QUOTE_ACCEPTANCE_EVIDENCE_PREFIX, id: (0, import_node_crypto310.randomUUID)(), buffer, contentType, sha256: sha25617 });
+728817c729060
+< var import_node_crypto309, import_drizzle_orm1799, QUOTE_ACCEPTANCE_EVIDENCE_PREFIX, QUOTE_ACCEPTANCE_EVIDENCE_MAX_BYTES, QUOTE_ACCEPTANCE_EVIDENCE_MIMES, AcceptanceEvidenceError, QUOTE_ACCEPTANCE_EVIDENCE_META;
+---
+> var import_node_crypto310, import_drizzle_orm1799, QUOTE_ACCEPTANCE_EVIDENCE_PREFIX, QUOTE_ACCEPTANCE_EVIDENCE_MAX_BYTES, QUOTE_ACCEPTANCE_EVIDENCE_MIMES, AcceptanceEvidenceError, QUOTE_ACCEPTANCE_EVIDENCE_META;
+728821c729064
+<     import_node_crypto309 = require("crypto");
+---
+>     import_node_crypto310 = require("crypto");
+728979c729222
+< var import_bullmq62, import_node_crypto310, import_drizzle_orm1802, import_bullmq63, QUOTE_SEND_QUEUE, newJobId, queue31, worker12;
+---
+> var import_bullmq62, import_node_crypto311, import_drizzle_orm1802, import_bullmq63, QUOTE_SEND_QUEUE, newJobId, queue31, worker12;
+728984c729227
+<     import_node_crypto310 = require("crypto");
+---
+>     import_node_crypto311 = require("crypto");
+728999c729242
+<     newJobId = (quoteId) => `quote-send-${quoteId}-${(0, import_node_crypto310.randomUUID)()}`;
+---
+>     newJobId = (quoteId) => `quote-send-${quoteId}-${(0, import_node_crypto311.randomUUID)()}`;
+729017c729260
+<     jti: (0, import_node_crypto315.randomUUID)(),
+---
+>     jti: (0, import_node_crypto316.randomUUID)(),
+729066c729309
+< var import_jose13, import_node_crypto315, ISSUER2, AUDIENCE2, KIND2, REVOKE_KEY_PREFIX, REVOKE_TTL_FLOOR_SECONDS;
+---
+> var import_jose13, import_node_crypto316, ISSUER2, AUDIENCE2, KIND2, REVOKE_KEY_PREFIX, REVOKE_TTL_FLOOR_SECONDS;
+729071c729314
+<     import_node_crypto315 = require("crypto");
+---
+>     import_node_crypto316 = require("crypto");
+729101c729344
+<   return (0, import_node_crypto316.createHash)("sha256").update(JSON.stringify(canonical10)).digest("hex");
+---
+>   return (0, import_node_crypto317.createHash)("sha256").update(JSON.stringify(canonical10)).digest("hex");
+729103c729346
+< var import_node_crypto316;
+---
+> var import_node_crypto317;
+729107c729350
+<     import_node_crypto316 = require("crypto");
+---
+>     import_node_crypto317 = require("crypto");
+729142c729385
+<     bytesSha256: (0, import_node_crypto317.createHash)("sha256").update(external.data).digest("hex"),
+---
+>     bytesSha256: (0, import_node_crypto318.createHash)("sha256").update(external.data).digest("hex"),
+729318c729561
+< var import_node_crypto317, import_drizzle_orm1810, AgreementRequestServiceError;
+---
+> var import_node_crypto318, import_drizzle_orm1810, AgreementRequestServiceError;
+729322c729565
+<     import_node_crypto317 = require("crypto");
+---
+>     import_node_crypto318 = require("crypto");
+730096c730339
+<   const digest9 = (0, import_node_crypto320.createHash)("sha256").update(JSON.stringify({ id: event.id, type: event.type, account: stripeAccountId, object: event.data.object })).digest("hex");
+---
+>   const digest9 = (0, import_node_crypto321.createHash)("sha256").update(JSON.stringify({ id: event.id, type: event.type, account: stripeAccountId, object: event.data.object })).digest("hex");
+730271c730514
+< var import_node_crypto320, import_drizzle_orm1824, AUTOPAY_STRIPE_EVENT_TYPES;
+---
+> var import_node_crypto321, import_drizzle_orm1824, AUTOPAY_STRIPE_EVENT_TYPES;
+730275c730518
+<     import_node_crypto320 = require("crypto");
+---
+>     import_node_crypto321 = require("crypto");
+730459c730702
+<             ${(0, import_node_crypto321.createHash)("sha256").update(JSON.stringify(event)).digest("hex")},'blocked',${reason5},now()
+---
+>             ${(0, import_node_crypto322.createHash)("sha256").update(JSON.stringify(event)).digest("hex")},'blocked',${reason5},now()
+730559c730802
+< var import_node_crypto321, import_drizzle_orm1825, STRIPE_FINANCIAL_EVENT_TYPES, PAGE_SIZE8, ACCOUNTS_PER_RUN, INITIAL_LOOKBACK_SECONDS, OPERATOR_REVIEW_ERROR;
+---
+> var import_node_crypto322, import_drizzle_orm1825, STRIPE_FINANCIAL_EVENT_TYPES, PAGE_SIZE8, ACCOUNTS_PER_RUN, INITIAL_LOOKBACK_SECONDS, OPERATOR_REVIEW_ERROR;
+730564c730807
+<     import_node_crypto321 = require("crypto");
+---
+>     import_node_crypto322 = require("crypto");
+731333c731576
+<     entry4.payload = { ...entry4.payload, ...settings, operationId: (0, import_node_crypto322.randomUUID)(), firstSubmittedAt: "" };
+---
+>     entry4.payload = { ...entry4.payload, ...settings, operationId: (0, import_node_crypto323.randomUUID)(), firstSubmittedAt: "" };
+731363c731606
+<         operationId: (0, import_node_crypto322.randomUUID)(),
+---
+>         operationId: (0, import_node_crypto323.randomUUID)(),
+731378c731621
+<         operationId: (0, import_node_crypto322.randomUUID)(),
+---
+>         operationId: (0, import_node_crypto323.randomUUID)(),
+731396c731639
+<   next.leaseToken = (0, import_node_crypto322.randomUUID)();
+---
+>   next.leaseToken = (0, import_node_crypto323.randomUUID)();
+731555c731798
+< var import_node_crypto322, import_drizzle_orm1828, LEASE_MS, signed;
+---
+> var import_node_crypto323, import_drizzle_orm1828, LEASE_MS, signed;
+731559c731802
+<     import_node_crypto322 = require("crypto");
+---
+>     import_node_crypto323 = require("crypto");
+734318c734561
+<   return (0, import_node_crypto328.createHash)("sha256").update(lines.join("\n")).digest("hex");
+---
+>   return (0, import_node_crypto329.createHash)("sha256").update(lines.join("\n")).digest("hex");
+734395c734638
+<       id: (0, import_node_crypto328.randomUUID)(),
+---
+>       id: (0, import_node_crypto329.randomUUID)(),
+734649c734892
+< var import_node_crypto328, import_drizzle_orm1864, AUDIT_RUN_HELD, EMPTY_RUN_RETENTION_MS, RUN_RETENTION_MS, OBSERVATION_CHUNK, iso33, CARRIED_STATUSES;
+---
+> var import_node_crypto329, import_drizzle_orm1864, AUDIT_RUN_HELD, EMPTY_RUN_RETENTION_MS, RUN_RETENTION_MS, OBSERVATION_CHUNK, iso33, CARRIED_STATUSES;
+734653c734896
+<     import_node_crypto328 = require("crypto");
+---
+>     import_node_crypto329 = require("crypto");
+737267c737510
+<   return (0, import_node_crypto330.createHash)("sha256").update(JSON.stringify(stable3(substance))).digest("hex");
+---
+>   return (0, import_node_crypto331.createHash)("sha256").update(JSON.stringify(stable3(substance))).digest("hex");
+737269c737512
+< var import_node_crypto330, TRUST_ELIGIBILITY_NOTE, HEX, https2, logo, hex;
+---
+> var import_node_crypto331, TRUST_ELIGIBILITY_NOTE, HEX, https2, logo, hex;
+737273c737516
+<     import_node_crypto330 = require("crypto");
+---
+>     import_node_crypto331 = require("crypto");
+737818c738061
+<   const snapshotId = (0, import_node_crypto331.randomUUID)();
+---
+>   const snapshotId = (0, import_node_crypto332.randomUUID)();
+737977c738220
+< var import_drizzle_orm1900, import_pg_core289, import_node_crypto331, TrustPageError, KNOWN_CONTROL_IDS2, KNOWN_FRAMEWORKS2, PARTNER_HOME_INTERNAL_ONLY_MESSAGE, TEMPLATE_CHANGED_MESSAGE;
+---
+> var import_drizzle_orm1900, import_pg_core289, import_node_crypto332, TrustPageError, KNOWN_CONTROL_IDS2, KNOWN_FRAMEWORKS2, PARTNER_HOME_INTERNAL_ONLY_MESSAGE, TEMPLATE_CHANGED_MESSAGE;
+737983c738226
+<     import_node_crypto331 = require("crypto");
+---
+>     import_node_crypto332 = require("crypto");
+740018c740261
+<   return Buffer.from((0, import_node_crypto343.hkdfSync)("sha256", appSecret(), HKDF_SALT, HKDF_INFO, 32));
+---
+>   return Buffer.from((0, import_node_crypto344.hkdfSync)("sha256", appSecret(), HKDF_SALT, HKDF_INFO, 32));
+740021c740264
+<   return (0, import_node_crypto343.createHmac)("sha256", signingKey()).update(payload2).digest();
+---
+>   return (0, import_node_crypto344.createHmac)("sha256", signingKey()).update(payload2).digest();
+740049c740292
+<   if (given.length !== expected.length || !(0, import_node_crypto343.timingSafeEqual)(given, expected)) return null;
+---
+>   if (given.length !== expected.length || !(0, import_node_crypto344.timingSafeEqual)(given, expected)) return null;
+740058c740301
+< var import_node_crypto343, VERSION2, HKDF_SALT, HKDF_INFO, TEST_ONLY_SECRET, UUID_RE85, B64URL_RE, UNSUBSCRIBE_PATH;
+---
+> var import_node_crypto344, VERSION2, HKDF_SALT, HKDF_INFO, TEST_ONLY_SECRET, UUID_RE85, B64URL_RE, UNSUBSCRIBE_PATH;
+740062c740305
+<     import_node_crypto343 = require("crypto");
+---
+>     import_node_crypto344 = require("crypto");
+740476c740719
+<   return (0, import_node_crypto347.createHmac)("sha256", key18).update(JSON.stringify(authority2)).digest("hex");
+---
+>   return (0, import_node_crypto348.createHmac)("sha256", key18).update(JSON.stringify(authority2)).digest("hex");
+740481c740724
+<   return getSecretDerivedKeyMaterials(AUTHORITY_KEY_DOMAIN).retained.some(({ key: key18 }) => (0, import_node_crypto347.timingSafeEqual)(Buffer.from(fingerprintAuthority(authority2, key18), "hex"), presented));
+---
+>   return getSecretDerivedKeyMaterials(AUTHORITY_KEY_DOMAIN).retained.some(({ key: key18 }) => (0, import_node_crypto348.timingSafeEqual)(Buffer.from(fingerprintAuthority(authority2, key18), "hex"), presented));
+740617c740860
+< var import_node_crypto347, import_drizzle_orm1983, AUTHORITY_KEY_DOMAIN, LogReadAuthorityDeniedError;
+---
+> var import_node_crypto348, import_drizzle_orm1983, AUTHORITY_KEY_DOMAIN, LogReadAuthorityDeniedError;
+740621c740864
+<     import_node_crypto347 = require("crypto");
+---
+>     import_node_crypto348 = require("crypto");
+740645,740646c740888,740889
+<   const iv = (0, import_node_crypto348.randomBytes)(12);
+<   const cipher = (0, import_node_crypto348.createCipheriv)("aes-256-gcm", key18, iv);
+---
+>   const iv = (0, import_node_crypto349.randomBytes)(12);
+>   const cipher = (0, import_node_crypto349.createCipheriv)("aes-256-gcm", key18, iv);
+740666c740909
+<     const decipher = (0, import_node_crypto348.createDecipheriv)("aes-256-gcm", material2.key, Buffer.from(ivText, "base64url"));
+---
+>     const decipher = (0, import_node_crypto349.createDecipheriv)("aes-256-gcm", material2.key, Buffer.from(ivText, "base64url"));
+740698c740941
+< var import_node_crypto348, SAMPLE_KEY_DOMAIN, SEAL_PREFIX3, NO_KEY_ID;
+---
+> var import_node_crypto349, SAMPLE_KEY_DOMAIN, SEAL_PREFIX3, NO_KEY_ID;
+740702c740945
+<     import_node_crypto348 = require("crypto");
+---
+>     import_node_crypto349 = require("crypto");
+744136c744379
+<     out2 += ALPHABET[(0, import_node_crypto360.randomInt)(0, ALPHABET.length)];
+---
+>     out2 += ALPHABET[(0, import_node_crypto361.randomInt)(0, ALPHABET.length)];
+744141c744384
+<   return (0, import_node_crypto360.createHmac)("sha256", getEnrollmentKeyPepper()).update(`${BOOTSTRAP_TOKEN_HASH_DOMAIN}${rawToken}`).digest("hex");
+---
+>   return (0, import_node_crypto361.createHmac)("sha256", getEnrollmentKeyPepper()).update(`${BOOTSTRAP_TOKEN_HASH_DOMAIN}${rawToken}`).digest("hex");
+744155c744398
+< var import_node_crypto360, BOOTSTRAP_TOKEN_PATTERN, ALPHABET, BOOTSTRAP_TOKEN_HASH_DOMAIN;
+---
+> var import_node_crypto361, BOOTSTRAP_TOKEN_PATTERN, ALPHABET, BOOTSTRAP_TOKEN_HASH_DOMAIN;
+744159c744402
+<     import_node_crypto360 = require("crypto");
+---
+>     import_node_crypto361 = require("crypto");
+750226c750469
+<   const hash2 = (0, import_node_crypto367.createHash)("sha256").update(`${policyId}:${slot2.toISOString()}`).digest();
+---
+>   const hash2 = (0, import_node_crypto368.createHash)("sha256").update(`${policyId}:${slot2.toISOString()}`).digest();
+750250c750493
+< var import_node_crypto367, sha25616;
+---
+> var import_node_crypto368, sha25616;
+750254c750497
+<     import_node_crypto367 = require("crypto");
+---
+>     import_node_crypto368 = require("crypto");
+750256c750499
+<     sha25616 = (value) => (0, import_node_crypto367.createHash)("sha256").update(canonicalizeArguments(value)).digest("hex");
+---
+>     sha25616 = (value) => (0, import_node_crypto368.createHash)("sha256").update(canonicalizeArguments(value)).digest("hex");
+750530c750773
+<       const literal = (0, import_node_net20.isIP)(monitor2.target);
+---
+>       const literal = (0, import_node_net21.isIP)(monitor2.target);
+750657c750900
+< var import_node_crypto368, import_node_net20, import_drizzle_orm2086, host, config2, refuse20, topologyMonitorDigest;
+---
+> var import_node_crypto369, import_node_net21, import_drizzle_orm2086, host, config2, refuse20, topologyMonitorDigest;
+750661,750662c750904,750905
+<     import_node_crypto368 = require("crypto");
+<     import_node_net20 = require("net");
+---
+>     import_node_crypto369 = require("crypto");
+>     import_node_net21 = require("net");
+750675c750918
+<     topologyMonitorDigest = (monitor2) => (0, import_node_crypto368.createHash)("sha256").update(canonicalizeArguments({
+---
+>     topologyMonitorDigest = (monitor2) => (0, import_node_crypto369.createHash)("sha256").update(canonicalizeArguments({
+752905c753148
+<   const token3 = (0, import_node_crypto371.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto372.randomUUID)();
+752955c753198
+< var import_node_crypto371, UploadLockUnavailableError, DEFAULTS3, RENEW, RELEASE, uploadLockKey;
+---
+> var import_node_crypto372, UploadLockUnavailableError, DEFAULTS3, RENEW, RELEASE, uploadLockKey;
+752959c753202
+<     import_node_crypto371 = require("crypto");
+---
+>     import_node_crypto372 = require("crypto");
+754559c754802
+<   return released ?? `sha256:${(0, import_node_crypto374.createHash)("sha256").update(JSON.stringify(doc3) ?? "").digest("hex")}`;
+---
+>   return released ?? `sha256:${(0, import_node_crypto375.createHash)("sha256").update(JSON.stringify(doc3) ?? "").digest("hex")}`;
+754651c754894
+< var import_node_crypto374, BASE_URL2, MSRC_FETCH_TIMEOUT_MS, MSRC_MAX_RESPONSE_BYTES;
+---
+> var import_node_crypto375, BASE_URL2, MSRC_FETCH_TIMEOUT_MS, MSRC_MAX_RESPONSE_BYTES;
+754655c754898
+<     import_node_crypto374 = require("crypto");
+---
+>     import_node_crypto375 = require("crypto");
+757045c757288
+<   const digest9 = (0, import_node_crypto376.createHash)("sha256").update(JSON.stringify({
+---
+>   const digest9 = (0, import_node_crypto377.createHash)("sha256").update(JSON.stringify({
+757049c757292
+<     question: (0, import_node_crypto376.createHash)("sha256").update(parts2.question.normalize("NFC").trim()).digest("hex")
+---
+>     question: (0, import_node_crypto377.createHash)("sha256").update(parts2.question.normalize("NFC").trim()).digest("hex")
+757085c757328
+< var import_node_crypto376, TOPOLOGY_AI_CACHE_MAX_TTL_MS, MAX_VALUE_BYTES, client3;
+---
+> var import_node_crypto377, TOPOLOGY_AI_CACHE_MAX_TTL_MS, MAX_VALUE_BYTES, client3;
+757089c757332
+<     import_node_crypto376 = require("crypto");
+---
+>     import_node_crypto377 = require("crypto");
+757564c757807
+<   const leaseId = (0, import_node_crypto377.randomUUID)();
+---
+>   const leaseId = (0, import_node_crypto378.randomUUID)();
+757645c757888
+< var import_node_crypto377, TOPOLOGY_AI_QUOTAS, MESSAGES3, TopologyAiLimitError, RESERVE, RELEASE2, CONSUME, RECORD, REFUND, utcHour, utcDay13, tag, budgetKey;
+---
+> var import_node_crypto378, TOPOLOGY_AI_QUOTAS, MESSAGES3, TopologyAiLimitError, RESERVE, RELEASE2, CONSUME, RECORD, REFUND, utcHour, utcDay13, tag, budgetKey;
+757649c757892
+<     import_node_crypto377 = require("crypto");
+---
+>     import_node_crypto378 = require("crypto");
+757895c758138
+<     scopeStampHash: (0, import_node_crypto378.createHash)("sha256").update(JSON.stringify(snapshot2.scopeStamp)).digest("hex"),
+---
+>     scopeStampHash: (0, import_node_crypto379.createHash)("sha256").update(JSON.stringify(snapshot2.scopeStamp)).digest("hex"),
+758047c758290
+< var import_node_crypto378, TOPOLOGY_AI_PROMPT_VERSION, TOPOLOGY_AI_INPUT_TOKEN_BUDGET, BYTES_PER_TOKEN, PROTOCOL_OVERHEAD_TOKENS, QUESTION_MAX_CHARS, TOPOLOGY_INVESTIGATION_PROPOSAL_TOOL, TOPOLOGY_INVESTIGATION_TOOL_NAMES, TOPOLOGY_INVESTIGATION_MCP_TOOL_NAMES, TOPOLOGY_INVESTIGATION_SYSTEM_PROMPT, estimateTokens;
+---
+> var import_node_crypto379, TOPOLOGY_AI_PROMPT_VERSION, TOPOLOGY_AI_INPUT_TOKEN_BUDGET, BYTES_PER_TOKEN, PROTOCOL_OVERHEAD_TOKENS, QUESTION_MAX_CHARS, TOPOLOGY_INVESTIGATION_PROPOSAL_TOOL, TOPOLOGY_INVESTIGATION_TOOL_NAMES, TOPOLOGY_INVESTIGATION_MCP_TOOL_NAMES, TOPOLOGY_INVESTIGATION_SYSTEM_PROMPT, estimateTokens;
+758051c758294
+<     import_node_crypto378 = require("crypto");
+---
+>     import_node_crypto379 = require("crypto");
+758430c758673
+<   return (0, import_node_crypto379.createHash)("sha256").update(JSON.stringify(timeless)).digest("hex");
+---
+>   return (0, import_node_crypto380.createHash)("sha256").update(JSON.stringify(timeless)).digest("hex");
+758434c758677
+<   return (0, import_node_crypto379.createHash)("sha256").update(JSON.stringify([
+---
+>   return (0, import_node_crypto380.createHash)("sha256").update(JSON.stringify([
+758505c758748
+< var import_node_crypto379, STANDING_FACTS_TTL_MS, STANDING_HASH_KEY_PREFIX, STANDING_HASH_TTL_SECONDS, FACTS_CACHE_MAX_ENTRIES, factsCache, forgetGeneration, forgetAllEpoch, errText2, standingFactsInvalidator, STANDING_SPEND_STEPS, PAUSED_FINGERPRINT;
+---
+> var import_node_crypto380, STANDING_FACTS_TTL_MS, STANDING_HASH_KEY_PREFIX, STANDING_HASH_TTL_SECONDS, FACTS_CACHE_MAX_ENTRIES, factsCache, forgetGeneration, forgetAllEpoch, errText2, standingFactsInvalidator, STANDING_SPEND_STEPS, PAUSED_FINGERPRINT;
+758509c758752
+<     import_node_crypto379 = require("crypto");
+---
+>     import_node_crypto380 = require("crypto");
+761322c761565
+<         publish({ type: "request_proposal", proposalId: (0, import_node_crypto380.randomUUID)(), subject, summary, wantsPerson });
+---
+>         publish({ type: "request_proposal", proposalId: (0, import_node_crypto381.randomUUID)(), subject, summary, wantsPerson });
+761329c761572
+< var import_node_crypto380, import_claude_agent_sdk11, import_zod740, MAX_PROPOSAL_SUMMARY, createFields, proposalSchema, HOUR_MS16, sessionWindows;
+---
+> var import_node_crypto381, import_claude_agent_sdk11, import_zod740, MAX_PROPOSAL_SUMMARY, createFields, proposalSchema, HOUR_MS16, sessionWindows;
+761333c761576
+<     import_node_crypto380 = require("crypto");
+---
+>     import_node_crypto381 = require("crypto");
+761510c761753
+<     const playbookDigest = (0, import_node_crypto381.createHash)("sha256").update(JSON.stringify(row2.steps)).digest("hex");
+---
+>     const playbookDigest = (0, import_node_crypto382.createHash)("sha256").update(JSON.stringify(row2.steps)).digest("hex");
+761645c761888
+< var import_node_crypto381, import_drizzle_orm2216, ACT_DISK_CLEANUP_MAX_BYTES_V1;
+---
+> var import_node_crypto382, import_drizzle_orm2216, ACT_DISK_CLEANUP_MAX_BYTES_V1;
+761649c761892
+<     import_node_crypto381 = require("crypto");
+---
+>     import_node_crypto382 = require("crypto");
+761693c761936
+<     const digest9 = (0, import_node_crypto382.createHash)("sha256").update(JSON.stringify(row2.steps)).digest("hex");
+---
+>     const digest9 = (0, import_node_crypto383.createHash)("sha256").update(JSON.stringify(row2.steps)).digest("hex");
+762077c762320
+< var import_node_crypto382, import_drizzle_orm2217, import_drizzle_orm2218, _commandQueue4, REAL_DEPS, SERVICE_STATUS_READ_TIMEOUT_MS;
+---
+> var import_node_crypto383, import_drizzle_orm2217, import_drizzle_orm2218, _commandQueue4, REAL_DEPS, SERVICE_STATUS_READ_TIMEOUT_MS;
+762081c762324
+<     import_node_crypto382 = require("crypto");
+---
+>     import_node_crypto383 = require("crypto");
+765660c765903
+<         correlationId: (0, import_node_crypto383.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto384.randomUUID)(),
+765701c765944
+< var import_node_crypto383, import_drizzle_orm2228, RUN_SCRIPT_GROUP_TARGET_REFUSALS, TOPOLOGY_PROPOSAL_REFUSALS, REFUSAL_BY_ERROR_CODE, REFUSAL_ERROR_CODES, FAULT_ERROR_CODES, ACTION_IDENTIFIER, ACTION_NAME_MAX, REFUSAL_CODE_SET2, TARGET_NOT_RESOLVED;
+---
+> var import_node_crypto384, import_drizzle_orm2228, RUN_SCRIPT_GROUP_TARGET_REFUSALS, TOPOLOGY_PROPOSAL_REFUSALS, REFUSAL_BY_ERROR_CODE, REFUSAL_ERROR_CODES, FAULT_ERROR_CODES, ACTION_IDENTIFIER, ACTION_NAME_MAX, REFUSAL_CODE_SET2, TARGET_NOT_RESOLVED;
+765705c765948
+<     import_node_crypto383 = require("crypto");
+---
+>     import_node_crypto384 = require("crypto");
+771836c772079
+<   const sentinel = deps.sentinel ?? `BRZ-${(0, import_node_crypto384.randomBytes)(4).toString("hex").toUpperCase()}`;
+---
+>   const sentinel = deps.sentinel ?? `BRZ-${(0, import_node_crypto385.randomBytes)(4).toString("hex").toUpperCase()}`;
+771951c772194
+< var import_node_crypto384, import_zod741, SURFACE_TURN_MAX_TURNS, DETAIL_MAX2, MCP_NAME2;
+---
+> var import_node_crypto385, import_zod741, SURFACE_TURN_MAX_TURNS, DETAIL_MAX2, MCP_NAME2;
+771955c772198
+<     import_node_crypto384 = require("crypto");
+---
+>     import_node_crypto385 = require("crypto");
+772060c772303
+<       const noteKey = (0, import_node_crypto385.randomUUID)();
+---
+>       const noteKey = (0, import_node_crypto386.randomUUID)();
+772101c772344
+<   const proxyKey = `verify-offering:${offering.id}:${(0, import_node_crypto385.randomUUID)()}`;
+---
+>   const proxyKey = `verify-offering:${offering.id}:${(0, import_node_crypto386.randomUUID)()}`;
+772219c772462
+< var import_node_crypto385, VERIFIED_SURFACES, SURFACE_TURN_DEADLINE_MS, SURFACE_COULD_NOT_RUN_SUMMARY, SUMMARY_MAX3, COULD_NOT_RUN_SUMMARY, DIRECT_REQUEST_TIMEOUT_MS2, VERIFY_GRANT_TTL_MS, systemRead13, NOT_FOUND15, NOT_GATEWAY, UNUSABLE;
+---
+> var import_node_crypto386, VERIFIED_SURFACES, SURFACE_TURN_DEADLINE_MS, SURFACE_COULD_NOT_RUN_SUMMARY, SUMMARY_MAX3, COULD_NOT_RUN_SUMMARY, DIRECT_REQUEST_TIMEOUT_MS2, VERIFY_GRANT_TTL_MS, systemRead13, NOT_FOUND15, NOT_GATEWAY, UNUSABLE;
+772223c772466
+<     import_node_crypto385 = require("crypto");
+---
+>     import_node_crypto386 = require("crypto");
+779135c779378
+<   return (0, import_node_crypto400.createHash)("sha256").update(content).digest("hex");
+---
+>   return (0, import_node_crypto401.createHash)("sha256").update(content).digest("hex");
+779551c779794
+< var import_node_crypto400, import_promises39, import_node_path36, import_node_url, import_postgres6, import_meta2, MIGRATION_FILE_PATTERN, MIGRATION_TABLE, EXTENSION_LEDGER_ROW_PATTERN, CHECKSUM_RECONCILIATIONS, LEGACY_CUTOFF, MIGRATION_SESSION_RESET_SQL, CORE_MIGRATION_LOCK_KEY;
+---
+> var import_node_crypto401, import_promises39, import_node_path36, import_node_url, import_postgres6, import_meta2, MIGRATION_FILE_PATTERN, MIGRATION_TABLE, EXTENSION_LEDGER_ROW_PATTERN, CHECKSUM_RECONCILIATIONS, LEGACY_CUTOFF, MIGRATION_SESSION_RESET_SQL, CORE_MIGRATION_LOCK_KEY;
+779556c779799
+<     import_node_crypto400 = require("crypto");
+---
+>     import_node_crypto401 = require("crypto");
+781669c781912
+<   const h = (0, import_node_crypto402.createHash)("sha256").update(key18).digest("hex").slice(0, 32).split("");
+---
+>   const h = (0, import_node_crypto403.createHash)("sha256").update(key18).digest("hex").slice(0, 32).split("");
+781682c781925
+< var import_node_crypto402, HEALTH_EVENT_TYPE, PERSONAL_SOURCE_ID_KINDS, HEALTH_EVENT_TYPES;
+---
+> var import_node_crypto403, HEALTH_EVENT_TYPE, PERSONAL_SOURCE_ID_KINDS, HEALTH_EVENT_TYPES;
+781686c781929
+<     import_node_crypto402 = require("crypto");
+---
+>     import_node_crypto403 = require("crypto");
+784004c784247
+<     const token4 = (0, import_node_crypto407.randomUUID)();
+---
+>     const token4 = (0, import_node_crypto408.randomUUID)();
+784018c784261
+<   const token3 = (0, import_node_crypto407.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto408.randomUUID)();
+784312c784555
+< var import_node_crypto407, hour;
+---
+> var import_node_crypto408, hour;
+784316c784559
+<     import_node_crypto407 = require("crypto");
+---
+>     import_node_crypto408 = require("crypto");
+784334c784577
+<       const key18 = `psa:alert-ticketing:lease:${connectionId}`, token3 = (0, import_node_crypto408.randomUUID)();
+---
+>       const key18 = `psa:alert-ticketing:lease:${connectionId}`, token3 = (0, import_node_crypto409.randomUUID)();
+784442c784685
+< var import_node_crypto408, RELEASE3, RENEW2, BUDGET;
+---
+> var import_node_crypto409, RELEASE3, RENEW2, BUDGET;
+784446c784689
+<     import_node_crypto408 = require("crypto");
+---
+>     import_node_crypto409 = require("crypto");
+785814c786057
+<   return `topology:${(0, import_node_crypto409.createHash)("sha256").update(canonicalizeArguments({ kind: "topology-policy-alert-v1", ...input2.scope, policyId: input2.policyId, contextKey: input2.contextKey, family: input2.family })).digest("hex")}`;
+---
+>   return `topology:${(0, import_node_crypto410.createHash)("sha256").update(canonicalizeArguments({ kind: "topology-policy-alert-v1", ...input2.scope, policyId: input2.policyId, contextKey: input2.contextKey, family: input2.family })).digest("hex")}`;
+785911c786154
+< var import_node_crypto409, import_drizzle_orm2394, TOPOLOGY_ALERT_NOTIFY_COOLDOWN_MS, OPEN_STATUSES10, TRANSITION_LEASE_MS, TRANSITION_RETRY_MS;
+---
+> var import_node_crypto410, import_drizzle_orm2394, TOPOLOGY_ALERT_NOTIFY_COOLDOWN_MS, OPEN_STATUSES10, TRANSITION_LEASE_MS, TRANSITION_RETRY_MS;
+785915c786158
+<     import_node_crypto409 = require("crypto");
+---
+>     import_node_crypto410 = require("crypto");
+787316c787559
+<   return (0, import_node_crypto410.createHash)("sha256").update(JSON.stringify({ decl, fps })).digest("hex");
+---
+>   return (0, import_node_crypto411.createHash)("sha256").update(JSON.stringify({ decl, fps })).digest("hex");
+787549c787792
+< var import_node_crypto410, import_drizzle_orm2402, TOPOLOGY_PRESENCE_INTERVAL_MS, PRESENCE_ORGS_PER_TICK, PRESENCE_DIRTY_DEBOUNCE_MS, PRESENCE_REEVALUATE_MS, PRESENCE_FRESH_CAP_MS, FINGERPRINT_CAP, DECLARING_SITE_CAP2, PRESENCE_SITE_CAP, DEVICE_CAP, PRESENCE_WRITE_BATCH, ANCHOR_HORIZON_SECONDS, PRESENCE_DAY_THROTTLE_MS, PRESENCE_DAY_ROWS_PER_DEVICE, OBSERVER_CAP, GATEWAY_MAC_CAP, DECLARATION_ID_CAP, byText, uuidArray12, textArray3, presenceDayMatchKey, isoOf3;
+---
+> var import_node_crypto411, import_drizzle_orm2402, TOPOLOGY_PRESENCE_INTERVAL_MS, PRESENCE_ORGS_PER_TICK, PRESENCE_DIRTY_DEBOUNCE_MS, PRESENCE_REEVALUATE_MS, PRESENCE_FRESH_CAP_MS, FINGERPRINT_CAP, DECLARING_SITE_CAP2, PRESENCE_SITE_CAP, DEVICE_CAP, PRESENCE_WRITE_BATCH, ANCHOR_HORIZON_SECONDS, PRESENCE_DAY_THROTTLE_MS, PRESENCE_DAY_ROWS_PER_DEVICE, OBSERVER_CAP, GATEWAY_MAC_CAP, DECLARATION_ID_CAP, byText, uuidArray12, textArray3, presenceDayMatchKey, isoOf3;
+787553c787796
+<     import_node_crypto410 = require("crypto");
+---
+>     import_node_crypto411 = require("crypto");
+793851c794094
+<   const fingerprint4 = (0, import_node_crypto411.createHash)("sha256").update(stableJson4(sanitized3)).digest("hex").slice(0, 24);
+---
+>   const fingerprint4 = (0, import_node_crypto412.createHash)("sha256").update(stableJson4(sanitized3)).digest("hex").slice(0, 24);
+794124c794367
+< var import_bullmq106, import_drizzle_orm2428, import_node_crypto411, db61, runSystemDbCompute, USER_RISK_QUEUE, SCAN_CRON, USER_RISK_WORKER_CONCURRENCY, USER_RISK_ON_DEMAND_DEDUPE_WINDOW_MS, USER_RISK_EVENT_TYPE_MAX_LEN, USER_RISK_DESCRIPTION_MAX_LEN, USER_RISK_DETAILS_MAX_BYTES, userRiskQueue, userRiskWorker;
+---
+> var import_bullmq106, import_drizzle_orm2428, import_node_crypto412, db61, runSystemDbCompute, USER_RISK_QUEUE, SCAN_CRON, USER_RISK_WORKER_CONCURRENCY, USER_RISK_ON_DEMAND_DEDUPE_WINDOW_MS, USER_RISK_EVENT_TYPE_MAX_LEN, USER_RISK_DESCRIPTION_MAX_LEN, USER_RISK_DETAILS_MAX_BYTES, userRiskQueue, userRiskWorker;
+794130c794373
+<     import_node_crypto411 = require("crypto");
+---
+>     import_node_crypto412 = require("crypto");
+799629c799872
+<   return (0, import_node_crypto412.createHash)("sha256").update(key18).digest("hex");
+---
+>   return (0, import_node_crypto413.createHash)("sha256").update(key18).digest("hex");
+799751c799994
+< var import_node_crypto412, import_drizzle_orm2454, LOG_PREFIX17, SUMMARY_MAX4, BODY_ENTRIES, SEVERITY_RANK14;
+---
+> var import_node_crypto413, import_drizzle_orm2454, LOG_PREFIX17, SUMMARY_MAX4, BODY_ENTRIES, SEVERITY_RANK14;
+799755c799998
+<     import_node_crypto412 = require("crypto");
+---
+>     import_node_crypto413 = require("crypto");
+803336c803579
+<   return `signup-mail-cooldown:${(0, import_node_crypto413.createHash)("sha256").update(normalizedEmail).digest("hex")}`;
+---
+>   return `signup-mail-cooldown:${(0, import_node_crypto414.createHash)("sha256").update(normalizedEmail).digest("hex")}`;
+803507c803750
+< var import_node_crypto413, import_drizzle_orm2472, import_nanoid16, import_bullmq143, db66, withSystemDbAccessContext15, PASSWORD_RESET_COOLDOWN_SECONDS, SIGNUP_MAIL_COOLDOWN_SECONDS, SIGNUP_MAIL_CLAIM_RETRY_MS, DELETE_IF_TOKEN_MATCHES_LUA, authEmailWorker;
+---
+> var import_node_crypto414, import_drizzle_orm2472, import_nanoid16, import_bullmq143, db66, withSystemDbAccessContext15, PASSWORD_RESET_COOLDOWN_SECONDS, SIGNUP_MAIL_COOLDOWN_SECONDS, SIGNUP_MAIL_CLAIM_RETRY_MS, DELETE_IF_TOKEN_MATCHES_LUA, authEmailWorker;
+803511c803754
+<     import_node_crypto413 = require("crypto");
+---
+>     import_node_crypto414 = require("crypto");
+803830c804073
+<   const token3 = (0, import_node_crypto414.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto415.randomUUID)();
+803885c804128
+< var import_node_crypto414, TICKET_IMPORT_GLOBAL_LEASE_KEY, TICKET_IMPORT_LEASE_WAITERS_KEY, TICKET_IMPORT_LEASE_WAITERS_SEEN_KEY, TICKET_IMPORT_PARTNER_LEASE_CAP, TICKET_IMPORT_LEASE_WAITER_TTL_MS, REDIS_NOW, LEASE_ACQUIRE_LUA, LEASE_RENEW_LUA, LEASE_RELEASE_LUA;
+---
+> var import_node_crypto415, TICKET_IMPORT_GLOBAL_LEASE_KEY, TICKET_IMPORT_LEASE_WAITERS_KEY, TICKET_IMPORT_LEASE_WAITERS_SEEN_KEY, TICKET_IMPORT_PARTNER_LEASE_CAP, TICKET_IMPORT_LEASE_WAITER_TTL_MS, REDIS_NOW, LEASE_ACQUIRE_LUA, LEASE_RENEW_LUA, LEASE_RELEASE_LUA;
+803889c804132
+<     import_node_crypto414 = require("crypto");
+---
+>     import_node_crypto415 = require("crypto");
+804048c804291
+<     const id7 = (0, import_node_crypto415.randomUUID)();
+---
+>     const id7 = (0, import_node_crypto416.randomUUID)();
+804136c804379
+< var import_node_crypto415, import_drizzle_orm2474, IMPORT_ATTACHMENT_MAX_BYTES, IMPORT_RESERVATION_BATCH, IMPORTED_OCTET_STREAM, PROVISIONAL_SHA256, EXECUTABLE_EXTENSIONS, EXECUTABLE_HEADERS, EXECUTABLE_EXTENSION_SET, MAX_NAMED_IN_NOTE, SKIP_TEXT, NOTE_PREFIX, ATTACHMENT_SKIP_NOTE_PG_PATTERN, ATTACHMENT_SKIP_NOTE_JS, storedColumn;
+---
+> var import_node_crypto416, import_drizzle_orm2474, IMPORT_ATTACHMENT_MAX_BYTES, IMPORT_RESERVATION_BATCH, IMPORTED_OCTET_STREAM, PROVISIONAL_SHA256, EXECUTABLE_EXTENSIONS, EXECUTABLE_HEADERS, EXECUTABLE_EXTENSION_SET, MAX_NAMED_IN_NOTE, SKIP_TEXT, NOTE_PREFIX, ATTACHMENT_SKIP_NOTE_PG_PATTERN, ATTACHMENT_SKIP_NOTE_JS, storedColumn;
+804140c804383
+<     import_node_crypto415 = require("crypto");
+---
+>     import_node_crypto416 = require("crypto");
+804298c804541
+<   const sha25617 = (0, import_node_crypto416.createHash)("sha256").update(buf).digest("hex");
+---
+>   const sha25617 = (0, import_node_crypto417.createHash)("sha256").update(buf).digest("hex");
+804316c804559
+< var import_node_crypto416, ImportAttachmentFetchError;
+---
+> var import_node_crypto417, ImportAttachmentFetchError;
+804320c804563
+<     import_node_crypto416 = require("crypto");
+---
+>     import_node_crypto417 = require("crypto");
+804578c804821
+<   return (0, import_node_crypto417.createHash)("sha256").update(content, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto418.createHash)("sha256").update(content, "utf8").digest("hex");
+804596c804839
+< var import_node_crypto417, import_drizzle_orm2475;
+---
+> var import_node_crypto418, import_drizzle_orm2475;
+804600c804843
+<     import_node_crypto417 = require("crypto");
+---
+>     import_node_crypto418 = require("crypto");
+805615c805858
+<   const token3 = (0, import_node_crypto418.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto419.randomUUID)();
+805759c806002
+< var import_node_crypto418, import_drizzle_orm2480, SliceSupersededError, itemColumns;
+---
+> var import_node_crypto419, import_drizzle_orm2480, SliceSupersededError, itemColumns;
+805763c806006
+<     import_node_crypto418 = require("crypto");
+---
+>     import_node_crypto419 = require("crypto");
+805917c806160
+<   return (0, import_node_crypto419.createHmac)("sha256", runId).update(`${orgId2}:${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
+---
+>   return (0, import_node_crypto420.createHmac)("sha256", runId).update(`${orgId2}:${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
+805985c806228
+<   return `sha256:${(0, import_node_crypto419.createHash)("sha256").update(version2).digest("hex").slice(0, VERSION_KEY_MAX - "sha256:".length)}`;
+---
+>   return `sha256:${(0, import_node_crypto420.createHash)("sha256").update(version2).digest("hex").slice(0, VERSION_KEY_MAX - "sha256:".length)}`;
+805987c806230
+< var import_node_crypto419, SOURCE_SHAPE_INVALID, DRIVER_ERROR_CODES, INFRA_SQLSTATE_CLASSES, INFRA_SQLSTATES, INFRA_ERROR_NAMES, VERSION_KEY_MAX;
+---
+> var import_node_crypto420, SOURCE_SHAPE_INVALID, DRIVER_ERROR_CODES, INFRA_SQLSTATE_CLASSES, INFRA_SQLSTATES, INFRA_ERROR_NAMES, VERSION_KEY_MAX;
+805991c806234
+<     import_node_crypto419 = require("crypto");
+---
+>     import_node_crypto420 = require("crypto");
+808924c809167
+<   return (0, import_node_crypto421.createHash)("sha256").update(canonicalAnchorPayload(p), "utf8").digest("hex");
+---
+>   return (0, import_node_crypto422.createHash)("sha256").update(canonicalAnchorPayload(p), "utf8").digest("hex");
+808939c809182
+<   return (0, import_node_crypto420.createPrivateKey)({
+---
+>   return (0, import_node_crypto421.createPrivateKey)({
+808950c809193
+<     const pub = (0, import_node_crypto420.createPublicKey)(priv);
+---
+>     const pub = (0, import_node_crypto421.createPublicKey)(priv);
+808952c809195
+<     return "anchor-" + (0, import_node_crypto421.createHash)("sha256").update(spki).digest("hex").slice(0, 16);
+---
+>     return "anchor-" + (0, import_node_crypto422.createHash)("sha256").update(spki).digest("hex").slice(0, 16);
+808962c809205
+<     const pub = (0, import_node_crypto420.createPublicKey)(priv);
+---
+>     const pub = (0, import_node_crypto421.createPublicKey)(priv);
+808973c809216
+<   return (0, import_node_crypto420.sign)(null, msg, key18).toString("base64");
+---
+>   return (0, import_node_crypto421.sign)(null, msg, key18).toString("base64");
+808975c809218
+< var import_node_crypto420, import_node_crypto421, RAW_KEY_LEN2, PKCS8_ED25519_PREFIX3;
+---
+> var import_node_crypto421, import_node_crypto422, RAW_KEY_LEN2, PKCS8_ED25519_PREFIX3;
+808979d809221
+<     import_node_crypto420 = require("crypto");
+808980a809223
+>     import_node_crypto422 = require("crypto");
+813375c813618
+<   return (0, import_node_crypto422.createHash)("sha256").update(stableKey(canonicalize10(record9))).digest("hex");
+---
+>   return (0, import_node_crypto423.createHash)("sha256").update(stableKey(canonicalize10(record9))).digest("hex");
+813377c813620
+< var import_node_crypto422;
+---
+> var import_node_crypto423;
+813381c813624
+<     import_node_crypto422 = require("crypto");
+---
+>     import_node_crypto423 = require("crypto");
+814824c815067
+<   const correlationId = (0, import_node_crypto423.randomUUID)();
+---
+>   const correlationId = (0, import_node_crypto424.randomUUID)();
+815080c815323
+< var import_node_crypto423, import_drizzle_orm2512, DOMAIN_ENTITY_TABLE, DOMAIN_PERSISTERS, AUTH_FAILURE_CODES, NO_PERSIST;
+---
+> var import_node_crypto424, import_drizzle_orm2512, DOMAIN_ENTITY_TABLE, DOMAIN_PERSISTERS, AUTH_FAILURE_CODES, NO_PERSIST;
+815084c815327
+<     import_node_crypto423 = require("crypto");
+---
+>     import_node_crypto424 = require("crypto");
+816454c816697
+<   const token3 = (0, import_node_crypto424.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto425.randomUUID)();
+816594c816837
+< var import_node_crypto424, import_bullmq172, BACKUP_SNAPSHOT_CLEANUP_QUEUE, JOB_NAME40, BACKUP_SNAPSHOT_CLEANUP_LEASE_KEY, BACKUP_SNAPSHOT_CLEANUP_CURSOR_KEYS, LEASE_TTL_MS, LEASE_RENEW_EVERY_MS, LEASE_CEILING_BUDGET_MULTIPLE, CURSOR_TTL_MS, DEFAULT_TIME_BUDGET_MS, RENEW_LEASE_SCRIPT, RELEASE_LEASE_SCRIPT, REPEATABLE_META, queue54, worker32, __testOnly57;
+---
+> var import_node_crypto425, import_bullmq172, BACKUP_SNAPSHOT_CLEANUP_QUEUE, JOB_NAME40, BACKUP_SNAPSHOT_CLEANUP_LEASE_KEY, BACKUP_SNAPSHOT_CLEANUP_CURSOR_KEYS, LEASE_TTL_MS, LEASE_RENEW_EVERY_MS, LEASE_CEILING_BUDGET_MULTIPLE, CURSOR_TTL_MS, DEFAULT_TIME_BUDGET_MS, RENEW_LEASE_SCRIPT, RELEASE_LEASE_SCRIPT, REPEATABLE_META, queue54, worker32, __testOnly57;
+816598c816841
+<     import_node_crypto424 = require("crypto");
+---
+>     import_node_crypto425 = require("crypto");
+818064c818307
+<   const digest9 = (0, import_node_crypto425.createHash)("sha256").update(`${type}:${series.id}${episode}`).digest("hex");
+---
+>   const digest9 = (0, import_node_crypto426.createHash)("sha256").update(`${type}:${series.id}${episode}`).digest("hex");
+818070c818313
+<   const token3 = (0, import_node_crypto425.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto426.randomUUID)();
+818114c818357
+< var import_node_crypto425, import_bullmq177, import_drizzle_orm2522, QUEUE, INTERVAL, queue57, worker35, DAY_MS71;
+---
+> var import_node_crypto426, import_bullmq177, import_drizzle_orm2522, QUEUE, INTERVAL, queue57, worker35, DAY_MS71;
+818118c818361
+<     import_node_crypto425 = require("crypto");
+---
+>     import_node_crypto426 = require("crypto");
+819316c819559
+<         const digest9 = (0, import_node_crypto426.createHash)("sha256").update(`${payload2.isolationId}:expiring:${payload2.generation}`).digest("hex");
+---
+>         const digest9 = (0, import_node_crypto427.createHash)("sha256").update(`${payload2.isolationId}:expiring:${payload2.generation}`).digest("hex");
+819395c819638
+< var import_node_crypto426, import_bullmq182, import_drizzle_orm2526, QUEUE_NAME71, SWEEP_INTERVAL_MS6, DELIVERY_GRACE_MS, WARNING_WINDOW_MS, MAX_SWEEP_PER_RUN, PUBLISHER2, sweeperQueue, sweeperWorker;
+---
+> var import_node_crypto427, import_bullmq182, import_drizzle_orm2526, QUEUE_NAME71, SWEEP_INTERVAL_MS6, DELIVERY_GRACE_MS, WARNING_WINDOW_MS, MAX_SWEEP_PER_RUN, PUBLISHER2, sweeperQueue, sweeperWorker;
+819399c819642
+<     import_node_crypto426 = require("crypto");
+---
+>     import_node_crypto427 = require("crypto");
+826155c826398
+< var import_drizzle_orm2540, import_node_crypto427, TASK_LEASE_MS, COORDINATOR_OWNER_ID, COORDINATOR_ACTOR, HUMAN_WORK_REMIND_AFTER_MS3, MIN_WAIT_WAKE_MS, FINISHED_EVENT_STATES, RECIPE_ADVANCERS, RECIPE_CHECKPOINT_ARMS, KIND_ADVANCERS, COORDINATOR_STEP_OPS, __testOnly61;
+---
+> var import_drizzle_orm2540, import_node_crypto428, TASK_LEASE_MS, COORDINATOR_OWNER_ID, COORDINATOR_ACTOR, HUMAN_WORK_REMIND_AFTER_MS3, MIN_WAIT_WAKE_MS, FINISHED_EVENT_STATES, RECIPE_ADVANCERS, RECIPE_CHECKPOINT_ARMS, KIND_ADVANCERS, COORDINATOR_STEP_OPS, __testOnly61;
+826160c826403
+<     import_node_crypto427 = require("crypto");
+---
+>     import_node_crypto428 = require("crypto");
+826190c826433
+<     COORDINATOR_OWNER_ID = `coordinator:${process.pid}:${(0, import_node_crypto427.randomUUID)().slice(0, 8)}`;
+---
+>     COORDINATOR_OWNER_ID = `coordinator:${process.pid}:${(0, import_node_crypto428.randomUUID)().slice(0, 8)}`;
+826734c826977
+<       const commandId = (0, import_node_crypto428.randomUUID)();
+---
+>       const commandId = (0, import_node_crypto429.randomUUID)();
+826788c827031
+< var import_node_crypto428, import_bullmq188, import_drizzle_orm2542, TENANT_INACTIVE_FAILURE_CODE, PAM_QUEUE_NAME, pamWorker;
+---
+> var import_node_crypto429, import_bullmq188, import_drizzle_orm2542, TENANT_INACTIVE_FAILURE_CODE, PAM_QUEUE_NAME, pamWorker;
+826792c827035
+<     import_node_crypto428 = require("crypto");
+---
+>     import_node_crypto429 = require("crypto");
+830485c830728
+<   return (0, import_node_crypto429.createHash)("sha256").update([p.purpose, p.to, p.subject].join("\n")).digest("hex");
+---
+>   return (0, import_node_crypto430.createHash)("sha256").update([p.purpose, p.to, p.subject].join("\n")).digest("hex");
+830622c830865
+< var import_node_crypto429, import_bullmq199, import_drizzle_orm2558, db78, stripHeaderBreaks, runWithSystemDbAccess83, EMAIL_ONLY_HINT, TicketMailHeldError, TICKET_HELD_MAX_AGE_MS, worker37;
+---
+> var import_node_crypto430, import_bullmq199, import_drizzle_orm2558, db78, stripHeaderBreaks, runWithSystemDbAccess83, EMAIL_ONLY_HINT, TicketMailHeldError, TICKET_HELD_MAX_AGE_MS, worker37;
+830626c830869
+<     import_node_crypto429 = require("crypto");
+---
+>     import_node_crypto430 = require("crypto");
+832425,832426c832668,832669
+<       const attachmentId = (0, import_node_crypto430.randomUUID)();
+<       const sha25617 = (0, import_node_crypto430.createHash)("sha256").update(buf).digest("hex");
+---
+>       const attachmentId = (0, import_node_crypto431.randomUUID)();
+>       const sha25617 = (0, import_node_crypto431.createHash)("sha256").update(buf).digest("hex");
+832495c832738
+< var import_node_crypto430, import_drizzle_orm2566, FILE_ATTACHMENT, GRAPH_SIZE_SLACK_BYTES;
+---
+> var import_node_crypto431, import_drizzle_orm2566, FILE_ATTACHMENT, GRAPH_SIZE_SLACK_BYTES;
+832499c832742
+<     import_node_crypto430 = require("crypto");
+---
+>     import_node_crypto431 = require("crypto");
+832525c832768
+<   const digest9 = (0, import_node_crypto431.createHash)("sha256").update(`${generation3.connectionId}\0${generation3.consentAttemptId}\0${providerMessageId}`).digest("hex");
+---
+>   const digest9 = (0, import_node_crypto432.createHash)("sha256").update(`${generation3.connectionId}\0${generation3.consentAttemptId}\0${providerMessageId}`).digest("hex");
+832541c832784
+< var import_node_crypto431, import_bullmq203, GMAIL_MARK_HANDLED_QUEUE, queue60, GMAIL_MARK_HANDLED_QUEUE_CAP, GMAIL_MARK_HANDLED_ATTEMPTS, GMAIL_MARK_HANDLED_BACKOFF_MS;
+---
+> var import_node_crypto432, import_bullmq203, GMAIL_MARK_HANDLED_QUEUE, queue60, GMAIL_MARK_HANDLED_QUEUE_CAP, GMAIL_MARK_HANDLED_ATTEMPTS, GMAIL_MARK_HANDLED_BACKOFF_MS;
+832545c832788
+<     import_node_crypto431 = require("crypto");
+---
+>     import_node_crypto432 = require("crypto");
+833349c833592
+<     const key18 = (0, import_node_crypto432.createPublicKey)({ key: Buffer.from(p, "base64"), format: "der", type: "spki" });
+---
+>     const key18 = (0, import_node_crypto433.createPublicKey)({ key: Buffer.from(p, "base64"), format: "der", type: "spki" });
+833386c833629
+<     return (0, import_node_crypto432.verify)("sha256", Buffer.from(data2), key18, Buffer.from(signature4, "base64"));
+---
+>     return (0, import_node_crypto433.verify)("sha256", Buffer.from(data2), key18, Buffer.from(signature4, "base64"));
+833459c833702
+< var import_node_crypto432, import_promises43, MAX_INSTANCE, FRESHNESS_SECONDS, MIN_RSA_BITS, DNS_TIMEOUT_MS, KEY_CACHE_TTL_MS, NO_KEY_CACHE_TTL_MS, DNS_FAILURE_CACHE_TTL_MS, KEY_CACHE_MAX, NO_RECORD_CODES, SELECTOR_RE, DOMAIN_RE2, resolver, defaultDeps8, keyCache, knownSelectors, KNOWN_SELECTORS_MAX;
+---
+> var import_node_crypto433, import_promises43, MAX_INSTANCE, FRESHNESS_SECONDS, MIN_RSA_BITS, DNS_TIMEOUT_MS, KEY_CACHE_TTL_MS, NO_KEY_CACHE_TTL_MS, DNS_FAILURE_CACHE_TTL_MS, KEY_CACHE_MAX, NO_RECORD_CODES, SELECTOR_RE, DOMAIN_RE2, resolver, defaultDeps8, keyCache, knownSelectors, KNOWN_SELECTORS_MAX;
+833463c833706
+<     import_node_crypto432 = require("crypto");
+---
+>     import_node_crypto433 = require("crypto");
+837334c837577
+<   const h = (0, import_node_crypto433.createHash)("sha1").update(`ticket-stale:${ticketId}:${staleHours}`).digest();
+---
+>   const h = (0, import_node_crypto434.createHash)("sha1").update(`ticket-stale:${ticketId}:${staleHours}`).digest();
+837494c837737
+<   return (0, import_node_crypto433.createHash)("sha256").update(`${scope3}:${name}`).digest("hex");
+---
+>   return (0, import_node_crypto434.createHash)("sha256").update(`${scope3}:${name}`).digest("hex");
+837703c837946
+<             subject: { kind: "incident", id: (0, import_node_crypto433.randomUUID)() },
+---
+>             subject: { kind: "incident", id: (0, import_node_crypto434.randomUUID)() },
+837729c837972
+< var import_node_crypto433, import_drizzle_orm2591, TICKET_STALE_DEFAULT_HOURS, TICKET_STALE_SCAN_WINDOW_MINUTES, TICKET_STALE_MARKER_PREFIX, TICKET_STALE_MARKER_TTL_SECONDS, TICKET_STALE_SCAN_LIMIT, HOUR_MS21, MINUTE_MS11, TICKET_CLUSTER_DEFAULT_PARAMS, TICKET_CLUSTER_JACCARD_THRESHOLD, INCIDENT_EVIDENCE_TICKET_CAP, TICKET_CLUSTER_PER_ORG_LIMIT, TICKET_CLUSTER_WATCH_LIMIT, TICKET_CLUSTER_MAX_ORGS, TICKET_CLUSTER_ORG_CHUNK, LIVE_INCIDENT_READ_LIMIT, MAX_SUBJECT_TOKENS, CLUSTER_NAME_TOKENS, STOP_WORDS2, TICKET_REF_RE, UUID_RE99;
+---
+> var import_node_crypto434, import_drizzle_orm2591, TICKET_STALE_DEFAULT_HOURS, TICKET_STALE_SCAN_WINDOW_MINUTES, TICKET_STALE_MARKER_PREFIX, TICKET_STALE_MARKER_TTL_SECONDS, TICKET_STALE_SCAN_LIMIT, HOUR_MS21, MINUTE_MS11, TICKET_CLUSTER_DEFAULT_PARAMS, TICKET_CLUSTER_JACCARD_THRESHOLD, INCIDENT_EVIDENCE_TICKET_CAP, TICKET_CLUSTER_PER_ORG_LIMIT, TICKET_CLUSTER_WATCH_LIMIT, TICKET_CLUSTER_MAX_ORGS, TICKET_CLUSTER_ORG_CHUNK, LIVE_INCIDENT_READ_LIMIT, MAX_SUBJECT_TOKENS, CLUSTER_NAME_TOKENS, STOP_WORDS2, TICKET_REF_RE, UUID_RE99;
+837733c837976
+<     import_node_crypto433 = require("crypto");
+---
+>     import_node_crypto434 = require("crypto");
+838107c838350
+<           subject: { kind: "incident", id: (0, import_node_crypto434.randomUUID)() },
+---
+>           subject: { kind: "incident", id: (0, import_node_crypto435.randomUUID)() },
+838218c838461
+< var import_node_crypto434, import_drizzle_orm2592, INCIDENT_CORRELATION_WINDOW_MINUTES, INCIDENT_MIN_ORGS, INCIDENT_MIN_TICKETS, INCIDENT_AUTO_CLOSE_HOURS, GRANT_READ_LIMIT, ORG_CONCERN_READ_LIMIT, PARTNER_INCIDENT_READ_LIMIT, HEALTH_READ_LIMIT, AUTO_CLOSE_LIMIT, CHILD_CAP, ORG_CAP, HEALTH_CAP, CLOSED_SUPPRESSION_HOURS, MINUTE_MS12, HOUR_MS22;
+---
+> var import_node_crypto435, import_drizzle_orm2592, INCIDENT_CORRELATION_WINDOW_MINUTES, INCIDENT_MIN_ORGS, INCIDENT_MIN_TICKETS, INCIDENT_AUTO_CLOSE_HOURS, GRANT_READ_LIMIT, ORG_CONCERN_READ_LIMIT, PARTNER_INCIDENT_READ_LIMIT, HEALTH_READ_LIMIT, AUTO_CLOSE_LIMIT, CHILD_CAP, ORG_CAP, HEALTH_CAP, CLOSED_SUPPRESSION_HOURS, MINUTE_MS12, HOUR_MS22;
+838222c838465
+<     import_node_crypto434 = require("crypto");
+---
+>     import_node_crypto435 = require("crypto");
+838390c838633
+<         subject: { kind: "incident", id: (0, import_node_crypto435.randomUUID)() },
+---
+>         subject: { kind: "incident", id: (0, import_node_crypto436.randomUUID)() },
+838422c838665
+< var import_node_crypto435, import_drizzle_orm2593, ROLLUP_MIN_CHILDREN, ROLLUP_CHILD_CAP, CONCERN_ROLLUP_OUTCOME, CLOSED_SUPPRESSION_HOURS2, CHILD_READ_LIMIT, PARENT_READ_LIMIT, FALLBACK_WORDS, HOUR_MS23, groupKey3, escapeRe, severityRank4, sameSet;
+---
+> var import_node_crypto436, import_drizzle_orm2593, ROLLUP_MIN_CHILDREN, ROLLUP_CHILD_CAP, CONCERN_ROLLUP_OUTCOME, CLOSED_SUPPRESSION_HOURS2, CHILD_READ_LIMIT, PARENT_READ_LIMIT, FALLBACK_WORDS, HOUR_MS23, groupKey3, escapeRe, severityRank4, sameSet;
+838426c838669
+<     import_node_crypto435 = require("crypto");
+---
+>     import_node_crypto436 = require("crypto");
+842782c843025
+<       id: (0, import_node_crypto436.randomUUID)(),
+---
+>       id: (0, import_node_crypto437.randomUUID)(),
+842854c843097
+<       id: (0, import_node_crypto436.randomUUID)(),
+---
+>       id: (0, import_node_crypto437.randomUUID)(),
+842937c843180
+<   const stepRowId3 = (0, import_node_crypto436.randomUUID)();
+---
+>   const stepRowId3 = (0, import_node_crypto437.randomUUID)();
+842995c843238
+<   const stepRowId3 = (0, import_node_crypto436.randomUUID)();
+---
+>   const stepRowId3 = (0, import_node_crypto437.randomUUID)();
+843207c843450
+< var import_node_crypto436, DONE, STOP, ACTIVE4, TERMINAL15, PAUSE_FOR_CODE;
+---
+> var import_node_crypto437, DONE, STOP, ACTIVE4, TERMINAL15, PAUSE_FOR_CODE;
+843211c843454
+<     import_node_crypto436 = require("crypto");
+---
+>     import_node_crypto437 = require("crypto");
+847069c847312
+<   return `rule:${featureLinkId}:${(0, import_node_crypto437.createHash)("sha256").update(ruleName2).digest("hex").slice(0, 32)}`;
+---
+>   return `rule:${featureLinkId}:${(0, import_node_crypto438.createHash)("sha256").update(ruleName2).digest("hex").slice(0, 32)}`;
+847167c847410
+< var import_node_crypto437, import_drizzle_orm2625, db82, NOT_ASSESSED_NOTICE_PERIOD_MS, MARKER_SLACK_SECONDS, PROBE_CAP_REASON;
+---
+> var import_node_crypto438, import_drizzle_orm2625, db82, NOT_ASSESSED_NOTICE_PERIOD_MS, MARKER_SLACK_SECONDS, PROBE_CAP_REASON;
+847171c847414
+<     import_node_crypto437 = require("crypto");
+---
+>     import_node_crypto438 = require("crypto");
+906576c906819
+< var import_node_crypto253 = require("crypto");
+---
+> var import_node_crypto254 = require("crypto");
+906641a906885,906887
+>   const otherPortOrigins = input2.otherPortOrigins ?? [];
+>   if (input2.origin !== void 0 && otherPortOrigins.includes(input2.origin)) return { ok: true };
+>   if (otherPortOrigins.length > 0 && input2.origin === void 0 && site === "same-site" && method2 === "GET" && norm2(input2.secFetchDest) === "document") return { ok: true };
+906685a906932,906941
+> function allowOtherPort(headers, upstream, from) {
+>   const value = (name) => Object.entries(upstream).find(([key18]) => key18.toLowerCase() === name)?.[1].join(", ");
+>   const allowed2 = value("access-control-allow-origin");
+>   if (allowed2 !== "*" && allowed2 !== new URL(from.device).origin) return;
+>   headers.set("access-control-allow-origin", allowed2 === "*" ? "*" : from.tunnel);
+>   for (const name of ["access-control-allow-credentials", "access-control-expose-headers"]) {
+>     const kept = value(name);
+>     if (kept) headers.set(name, kept);
+>   }
+> }
+906726c906982,906983
+<   if (reqHeaders["origin"] === opts.tunnelOrigin) headers["origin"] = [new URL(opts.targetOrigin).origin];
+---
+>   const from = [{ tunnel: opts.tunnelOrigin, device: opts.targetOrigin }, ...opts.otherPorts ?? []].find((pair) => pair.tunnel === reqHeaders["origin"]);
+>   if (from) headers["origin"] = [new URL(from.device).origin];
+906743c907000,907003
+<       if (values[0]) headers.set("location", rewriteTunnelUrl(values[0], { basePath: "/", targetOrigin: opts.targetOrigin }));
+---
+>       if (!values[0]) continue;
+>       const to = URL.canParse(values[0]) ? new URL(values[0]) : null;
+>       const other = to && opts.otherPorts?.find((pair) => new URL(pair.device).origin === to.origin);
+>       headers.set("location", other ? `${other.tunnel}${to.pathname}${to.search}${to.hash}` : rewriteTunnelUrl(values[0], { basePath: "/", targetOrigin: opts.targetOrigin }));
+906838c907098
+<   const nonce = (0, import_node_crypto253.randomBytes)(16).toString("base64");
+---
+>   const nonce = (0, import_node_crypto254.randomBytes)(16).toString("base64");
+906845a907106,907114
+> function otherPortsOf(extraPort) {
+>   return [null, ...getTunnelExtraPorts()].filter((port2) => port2 !== extraPort);
+> }
+> function otherPortPairs(config3, tunnelId, extraPort, session3) {
+>   return otherPortsOf(extraPort).map((port2) => ({
+>     tunnel: buildTunnelOrigin(config3, tunnelId, port2),
+>     device: deviceTargetOrigin(onExtraPort(session3, port2))
+>   }));
+> }
+906853,906855c907122,907126
+<   const tunnelId = matchTunnelHost(c.req.header("host"), config3);
+<   if (!tunnelId) return c.text("Not found", 404);
+<   const tunnelOrigin = buildTunnelOrigin(config3, tunnelId);
+---
+>   const address = matchTunnelAddress(c.req.header("host"), config3, getTunnelExtraPorts());
+>   if (!address) return c.text("Not found", 404);
+>   const { tunnelId, extraPort } = address;
+>   const tunnelOrigin = buildTunnelOrigin(config3, tunnelId, extraPort);
+>   const otherPortOrigins = otherPortsOf(extraPort).map((port2) => buildTunnelOrigin(config3, tunnelId, port2));
+906860a907132
+>     otherPortOrigins,
+906870c907142,907151
+<   if (url.pathname === TUNNEL_ENTER_PATH) return handleEnter(c, tunnelId, config3.frameAncestor);
+---
+>   const origin = c.req.header("origin");
+>   if (c.req.method === "OPTIONS" && origin && otherPortOrigins.includes(origin) && c.req.header("access-control-request-method")) {
+>     return c.body(null, 204, {
+>       "access-control-allow-origin": origin,
+>       "access-control-allow-credentials": "true",
+>       "access-control-allow-methods": c.req.header("access-control-request-method"),
+>       "access-control-allow-headers": c.req.header("access-control-request-headers") ?? ""
+>     });
+>   }
+>   if (extraPort === null && url.pathname === TUNNEL_ENTER_PATH) return handleEnter(c, tunnelId, config3.frameAncestor);
+906877c907158
+<   const { session: session3 } = gate7;
+---
+>   const session3 = onExtraPort(gate7.session, extraPort);
+906878a907160
+>   const otherPorts = otherPortPairs(config3, tunnelId, extraPort, gate7.session);
+906918c907200
+<       headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin }),
+---
+>       headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
+906938c907220,907221
+<     frameAncestor: config3.frameAncestor
+---
+>     frameAncestor: config3.frameAncestor,
+>     otherPorts
+906939a907223,907224
+>   const from = otherPorts.find((pair) => pair.tunnel === origin);
+>   if (from) allowOtherPort(headers, upstream.headers ?? {}, from);
+907152c907437
+< var import_node_crypto254 = require("crypto");
+---
+> var import_node_crypto255 = require("crypto");
+907251c907536
+<       const nonceDigest = (0, import_node_crypto254.createHash)("sha256").update(nonce, "utf8").digest("hex");
+---
+>       const nonceDigest = (0, import_node_crypto255.createHash)("sha256").update(nonce, "utf8").digest("hex");
+907362,907363c907647,907648
+<   randomUuid: import_node_crypto254.randomUUID,
+<   randomNonce: () => (0, import_node_crypto254.randomBytes)(32).toString("hex")
+---
+>   randomUuid: import_node_crypto255.randomUUID,
+>   randomNonce: () => (0, import_node_crypto255.randomBytes)(32).toString("hex")
+907818c908103
+< var import_node_crypto256 = require("crypto");
+---
+> var import_node_crypto257 = require("crypto");
+907833,907835c908118,908120
+<   const expectedDigest = (0, import_node_crypto256.createHash)("sha256").update(expected).digest();
+<   const suppliedDigest = (0, import_node_crypto256.createHash)("sha256").update(suppliedSecret).digest();
+<   return (0, import_node_crypto256.timingSafeEqual)(expectedDigest, suppliedDigest);
+---
+>   const expectedDigest = (0, import_node_crypto257.createHash)("sha256").update(expected).digest();
+>   const suppliedDigest = (0, import_node_crypto257.createHash)("sha256").update(suppliedSecret).digest();
+>   return (0, import_node_crypto257.timingSafeEqual)(expectedDigest, suppliedDigest);
+908705c908990
+< var import_node_crypto257 = require("crypto");
+---
+> var import_node_crypto258 = require("crypto");
+908726c909011
+<   return (0, import_node_crypto257.createHash)("sha256").update(code2, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto258.createHash)("sha256").update(code2, "utf8").digest("hex");
+908730,908731c909015,909016
+<   const iv = (0, import_node_crypto257.randomBytes)(12);
+<   const cipher = (0, import_node_crypto257.createCipheriv)("aes-256-gcm", active7.key, iv);
+---
+>   const iv = (0, import_node_crypto258.randomBytes)(12);
+>   const cipher = (0, import_node_crypto258.createCipheriv)("aes-256-gcm", active7.key, iv);
+908767c909052
+<       const decipher = (0, import_node_crypto257.createDecipheriv)("aes-256-gcm", material2.key, iv);
+---
+>       const decipher = (0, import_node_crypto258.createDecipheriv)("aes-256-gcm", material2.key, iv);
+911811c912096
+< var import_node_crypto258 = require("crypto");
+---
+> var import_node_crypto259 = require("crypto");
+911829c912114
+<   return (0, import_node_crypto258.createHash)("sha256").update(phoneNumber).digest("hex");
+---
+>   return (0, import_node_crypto259.createHash)("sha256").update(phoneNumber).digest("hex");
+913584c913869
+< var import_node_crypto259 = require("crypto");
+---
+> var import_node_crypto260 = require("crypto");
+913596c913881
+<     const signature4 = (0, import_node_crypto259.createHmac)("sha256", secret2).update(bodyString).digest("hex");
+---
+>     const signature4 = (0, import_node_crypto260.createHmac)("sha256", secret2).update(bodyString).digest("hex");
+914878c915163
+< var import_node_crypto261 = require("crypto");
+---
+> var import_node_crypto262 = require("crypto");
+914905c915190
+<   return (0, import_node_crypto261.createHmac)("sha256", key18).update(`${TICKET_SIGNATURE_DOMAIN}${payload2}`).digest();
+---
+>   return (0, import_node_crypto262.createHmac)("sha256", key18).update(`${TICKET_SIGNATURE_DOMAIN}${payload2}`).digest();
+914927c915212
+<     return supplied.length === expected.length && (0, import_node_crypto261.timingSafeEqual)(supplied, expected);
+---
+>     return supplied.length === expected.length && (0, import_node_crypto262.timingSafeEqual)(supplied, expected);
+916060c916345
+< var import_node_stream12 = require("stream");
+---
+> var import_node_stream13 = require("stream");
+916194c916479
+<   return import_node_stream12.Readable.toWeb(stream);
+---
+>   return import_node_stream13.Readable.toWeb(stream);
+919453c919738
+< var import_node_crypto266 = require("crypto");
+---
+> var import_node_crypto267 = require("crypto");
+919461c919746
+< var import_node_crypto265 = require("crypto");
+---
+> var import_node_crypto266 = require("crypto");
+919465c919750
+<   return (0, import_node_crypto265.createHash)("sha256").update(canonicalizeTopologyContext(report25, sourceIdentity)).digest("hex");
+---
+>   return (0, import_node_crypto266.createHash)("sha256").update(canonicalizeTopologyContext(report25, sourceIdentity)).digest("hex");
+919468c919753
+<   return (0, import_node_crypto265.createHash)("sha256").update(canonicalizeTopologySection(report25, section4, sourceIdentity)).digest("hex");
+---
+>   return (0, import_node_crypto266.createHash)("sha256").update(canonicalizeTopologySection(report25, section4, sourceIdentity)).digest("hex");
+919471c919756
+<   return expected.length === actual.length && (0, import_node_crypto265.timingSafeEqual)(Buffer.from(expected), Buffer.from(actual));
+---
+>   return expected.length === actual.length && (0, import_node_crypto266.timingSafeEqual)(Buffer.from(expected), Buffer.from(actual));
+919544c919829
+<     generation: (0, import_node_crypto266.randomUUID)()
+---
+>     generation: (0, import_node_crypto267.randomUUID)()
+919664c919949
+<     generation: (0, import_node_crypto266.randomUUID)()
+---
+>     generation: (0, import_node_crypto267.randomUUID)()
+919778c920063
+<         const digest9 = (0, import_node_crypto266.createHash)("sha256").update(JSON.stringify({ kind: section4.kind, context: section4.contextKey, absent: true, epoch: p.producerEpoch })).digest("hex");
+---
+>         const digest9 = (0, import_node_crypto267.createHash)("sha256").update(JSON.stringify({ kind: section4.kind, context: section4.contextKey, absent: true, epoch: p.producerEpoch })).digest("hex");
+919904c920189
+< var import_node_crypto271 = require("crypto");
+---
+> var import_node_crypto272 = require("crypto");
+919913c920198
+< var import_node_crypto267 = require("crypto");
+---
+> var import_node_crypto268 = require("crypto");
+919970c920255
+<     const hash2 = (0, import_node_crypto267.createHash)("sha256");
+---
+>     const hash2 = (0, import_node_crypto268.createHash)("sha256");
+920930c921215
+< var import_node_crypto268 = require("crypto");
+---
+> var import_node_crypto269 = require("crypto");
+921014c921299
+<       nonce: (0, import_node_crypto268.randomBytes)(16).toString("hex"),
+---
+>       nonce: (0, import_node_crypto269.randomBytes)(16).toString("hex"),
+921391,921392c921676,921677
+< var import_node_crypto269 = require("crypto");
+< var import_node_net19 = require("net");
+---
+> var import_node_crypto270 = require("crypto");
+> var import_node_net20 = require("net");
+921404c921689
+<   return (0, import_node_crypto269.createHash)("sha256").update(JSON.stringify(["v1", report25.complete, wanAddress, rows18])).digest("hex");
+---
+>   return (0, import_node_crypto270.createHash)("sha256").update(JSON.stringify(["v1", report25.complete, wanAddress, rows18])).digest("hex");
+921408c921693
+<   if (!ip || (0, import_node_net19.isIP)(ip) === 0 || isNonPublicAddress(ip)) return null;
+---
+>   if (!ip || (0, import_node_net20.isIP)(ip) === 0 || isNonPublicAddress(ip)) return null;
+921843c922128
+< var import_node_crypto270 = require("crypto");
+---
+> var import_node_crypto271 = require("crypto");
+921878c922163
+<     const proposedId = (0, import_node_crypto270.randomUUID)();
+---
+>     const proposedId = (0, import_node_crypto271.randomUUID)();
+922547c922832
+<   return a.length === b.length && (0, import_node_crypto271.timingSafeEqual)(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+---
+>   return a.length === b.length && (0, import_node_crypto272.timingSafeEqual)(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+924603c924888
+< var import_node_crypto274 = require("crypto");
+---
+> var import_node_crypto275 = require("crypto");
+924612c924897
+< var import_node_crypto273 = require("crypto");
+---
+> var import_node_crypto274 = require("crypto");
+924615c924900
+< var import_node_crypto272 = require("crypto");
+---
+> var import_node_crypto273 = require("crypto");
+924697c924982
+<   return Buffer.concat([alg, (0, import_node_crypto272.createHash)("sha256").update(area.raw).digest()]);
+---
+>   return Buffer.concat([alg, (0, import_node_crypto273.createHash)("sha256").update(area.raw).digest()]);
+924704c924989
+<   return (0, import_node_crypto272.createPublicKey)({
+---
+>   return (0, import_node_crypto273.createPublicKey)({
+924711c924996
+<   return (0, import_node_crypto272.createHash)("sha256").update(spki).digest("hex");
+---
+>   return (0, import_node_crypto273.createHash)("sha256").update(spki).digest("hex");
+924759c925044
+<     const block3 = (0, import_node_crypto273.createHmac)("sha256", key18).update(u32(counter6)).update(Buffer.from(label6, "latin1")).update(Buffer.from([0])).update(contextU).update(contextV).update(u32(bits)).digest();
+---
+>     const block3 = (0, import_node_crypto274.createHmac)("sha256", key18).update(u32(counter6)).update(Buffer.from(label6, "latin1")).update(Buffer.from([0])).update(contextU).update(contextV).update(u32(bits)).digest();
+924768c925053
+< function makeCredential(ek, ak, secret2, seed2 = (0, import_node_crypto273.randomBytes)(SEED_BYTES2)) {
+---
+> function makeCredential(ek, ak, secret2, seed2 = (0, import_node_crypto274.randomBytes)(SEED_BYTES2)) {
+924772c925057
+<   const encryptedSecret = (0, import_node_crypto273.publicEncrypt)(
+---
+>   const encryptedSecret = (0, import_node_crypto274.publicEncrypt)(
+924775c925060
+<       padding: import_node_crypto273.constants.RSA_PKCS1_OAEP_PADDING,
+---
+>       padding: import_node_crypto274.constants.RSA_PKCS1_OAEP_PADDING,
+924782c925067
+<   const cipher = (0, import_node_crypto273.createCipheriv)("aes-128-cfb", symKey, Buffer.alloc(16));
+---
+>   const cipher = (0, import_node_crypto274.createCipheriv)("aes-128-cfb", symKey, Buffer.alloc(16));
+924785c925070
+<   const integrity = (0, import_node_crypto273.createHmac)("sha256", hmacKey).update(encIdentity).update(akName).digest();
+---
+>   const integrity = (0, import_node_crypto274.createHmac)("sha256", hmacKey).update(encIdentity).update(akName).digest();
+924826c925111
+<   const secret2 = (0, import_node_crypto274.randomBytes)(SECRET_BYTES2);
+---
+>   const secret2 = (0, import_node_crypto275.randomBytes)(SECRET_BYTES2);
+924828c925113
+<   const challengeId = (0, import_node_crypto274.randomUUID)();
+---
+>   const challengeId = (0, import_node_crypto275.randomUUID)();
+924832c925117
+<     secretSha256: (0, import_node_crypto274.createHash)("sha256").update(secret2).digest("hex"),
+---
+>     secretSha256: (0, import_node_crypto275.createHash)("sha256").update(secret2).digest("hex"),
+924857,924858c925142,925143
+<   const given = (0, import_node_crypto274.createHash)("sha256").update(Buffer.from(input2.secret, "base64")).digest();
+<   if (expected.length !== given.length || !(0, import_node_crypto274.timingSafeEqual)(expected, given)) throw invalid18("wrong_secret");
+---
+>   const given = (0, import_node_crypto275.createHash)("sha256").update(Buffer.from(input2.secret, "base64")).digest();
+>   if (expected.length !== given.length || !(0, import_node_crypto275.timingSafeEqual)(expected, given)) throw invalid18("wrong_secret");
+927039c927324
+< var import_node_crypto275 = require("crypto");
+---
+> var import_node_crypto276 = require("crypto");
+927165c927450
+<   return (0, import_node_crypto275.createHash)("sha256").update(JSON.stringify(canonicalReport(report25))).digest("hex");
+---
+>   return (0, import_node_crypto276.createHash)("sha256").update(JSON.stringify(canonicalReport(report25))).digest("hex");
+927270c927555
+<       const observationId = isV2(input2.report) ? input2.report.observationId : (0, import_node_crypto275.randomUUID)();
+---
+>       const observationId = isV2(input2.report) ? input2.report.observationId : (0, import_node_crypto276.randomUUID)();
+929339c929624
+< var import_node_crypto276 = require("crypto");
+---
+> var import_node_crypto277 = require("crypto");
+929352c929637
+<     id: previous?.id ?? (0, import_node_crypto276.randomUUID)(),
+---
+>     id: previous?.id ?? (0, import_node_crypto277.randomUUID)(),
+932155c932440
+< var import_node_crypto277 = require("crypto");
+---
+> var import_node_crypto278 = require("crypto");
+932202c932487
+<   return (0, import_node_crypto277.createHash)("sha256").update(payload2).digest("hex");
+---
+>   return (0, import_node_crypto278.createHash)("sha256").update(payload2).digest("hex");
+934147c934432
+< var import_node_crypto280 = require("crypto");
+---
+> var import_node_crypto281 = require("crypto");
+934348c934633
+< var sha25611 = (value) => (0, import_node_crypto280.createHash)("sha256").update(value).digest("hex");
+---
+> var sha25611 = (value) => (0, import_node_crypto281.createHash)("sha256").update(value).digest("hex");
+935887c936172
+< var import_node_crypto281 = require("crypto");
+---
+> var import_node_crypto282 = require("crypto");
+935903c936188
+<   return (0, import_node_crypto281.timingSafeEqual)(Buffer.from(presentedHash, "hex"), Buffer.from(storedHash, "hex"));
+---
+>   return (0, import_node_crypto282.timingSafeEqual)(Buffer.from(presentedHash, "hex"), Buffer.from(storedHash, "hex"));
+936407c936692
+< var import_node_crypto282 = require("crypto");
+---
+> var import_node_crypto283 = require("crypto");
+936611c936896
+<         const stagedAgentId = (0, import_node_crypto282.randomBytes)(32).toString("hex");
+---
+>         const stagedAgentId = (0, import_node_crypto283.randomBytes)(32).toString("hex");
+936991c937276
+< var import_node_crypto283 = require("crypto");
+---
+> var import_node_crypto284 = require("crypto");
+937014c937299
+<   return (0, import_node_crypto283.createHmac)("sha256", key18).update(JSON.stringify([device.id, device.agentId, device.ownershipEpoch, principalKey])).digest("base64url");
+---
+>   return (0, import_node_crypto284.createHmac)("sha256", key18).update(JSON.stringify([device.id, device.agentId, device.ownershipEpoch, principalKey])).digest("base64url");
+937094c937379
+<     return supplied.length === expected.length && (0, import_node_crypto283.timingSafeEqual)(supplied, expected);
+---
+>     return supplied.length === expected.length && (0, import_node_crypto284.timingSafeEqual)(supplied, expected);
+939824c940109
+< var import_node_crypto284 = require("crypto");
+---
+> var import_node_crypto285 = require("crypto");
+940472c940757
+<       const bulkId = (0, import_node_crypto284.randomUUID)();
+---
+>       const bulkId = (0, import_node_crypto285.randomUUID)();
+941838c942123
+< var import_node_crypto286 = require("crypto");
+---
+> var import_node_crypto287 = require("crypto");
+941873c942158
+< var import_node_crypto285 = require("crypto");
+---
+> var import_node_crypto286 = require("crypto");
+941878c942163
+<   return (0, import_node_crypto285.createHmac)("sha256", key18).update(`${DOMAIN4}\0${install.targetDeviceId.trim().toLowerCase()}:${install.agentId}:${Math.trunc(install.installIncarnation)}`).digest();
+---
+>   return (0, import_node_crypto286.createHmac)("sha256", key18).update(`${DOMAIN4}\0${install.targetDeviceId.trim().toLowerCase()}:${install.agentId}:${Math.trunc(install.installIncarnation)}`).digest();
+941890c942175
+<     if ((0, import_node_crypto285.timingSafeEqual)(given, mac4(key18, install))) matched = true;
+---
+>     if ((0, import_node_crypto286.timingSafeEqual)(given, mac4(key18, install))) matched = true;
+942078c942363
+<         id: (0, import_node_crypto286.randomUUID)(),
+---
+>         id: (0, import_node_crypto287.randomUUID)(),
+945643c945928
+< var import_node_crypto287 = require("crypto");
+---
+> var import_node_crypto288 = require("crypto");
+945773c946058
+<       { id: `list-sessions-${(0, import_node_crypto287.randomUUID)()}`, type: "list_sessions", payload: {} },
+---
+>       { id: `list-sessions-${(0, import_node_crypto288.randomUUID)()}`, type: "list_sessions", payload: {} },
+948482c948767
+< var import_node_crypto289 = require("crypto");
+---
+> var import_node_crypto290 = require("crypto");
+948543c948828
+<           id: (0, import_node_crypto289.randomUUID)(),
+---
+>           id: (0, import_node_crypto290.randomUUID)(),
+950831c951116
+< var import_node_crypto290 = require("crypto");
+---
+> var import_node_crypto291 = require("crypto");
+950851c951136
+<   return (0, import_node_crypto290.createHash)("sha256").update(canonical10).digest("hex");
+---
+>   return (0, import_node_crypto291.createHash)("sha256").update(canonical10).digest("hex");
+951131c951416
+< var import_node_crypto291 = require("crypto");
+---
+> var import_node_crypto292 = require("crypto");
+951261c951546
+<     const jobId = (0, import_node_crypto291.randomUUID)();
+---
+>     const jobId = (0, import_node_crypto292.randomUUID)();
+955370c955655
+< var import_node_crypto295 = require("crypto");
+---
+> var import_node_crypto296 = require("crypto");
+955381c955666
+< var import_node_crypto294 = require("crypto");
+---
+> var import_node_crypto295 = require("crypto");
+955395c955680
+<   return (0, import_node_crypto294.createHash)("sha256").update(value, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto295.createHash)("sha256").update(value, "utf8").digest("hex");
+955732,955733c956017,956018
+<   const rollbackId = (0, import_node_crypto295.randomUUID)();
+<   const commandId = (0, import_node_crypto295.randomUUID)();
+---
+>   const rollbackId = (0, import_node_crypto296.randomUUID)();
+>   const commandId = (0, import_node_crypto296.randomUUID)();
+958970c959255
+< var import_node_crypto296 = require("crypto");
+---
+> var import_node_crypto297 = require("crypto");
+959259c959544
+<     admission: { requestId: (0, import_node_crypto296.randomUUID)(), status: status3, targets: targets2 },
+---
+>     admission: { requestId: (0, import_node_crypto297.randomUUID)(), status: status3, targets: targets2 },
+969979,969980c970264,970265
+< var import_node_crypto303 = require("crypto");
+< var import_node_stream13 = require("stream");
+---
+> var import_node_crypto304 = require("crypto");
+> var import_node_stream14 = require("stream");
+970072,970073c970357,970358
+<     const attachmentId = (0, import_node_crypto303.randomUUID)();
+<     const sha25617 = (0, import_node_crypto303.createHash)("sha256").update(buf).digest("hex");
+---
+>     const attachmentId = (0, import_node_crypto304.randomUUID)();
+>     const sha25617 = (0, import_node_crypto304.createHash)("sha256").update(buf).digest("hex");
+970162c970447
+<       id: (0, import_node_crypto303.randomUUID)(),
+---
+>       id: (0, import_node_crypto304.randomUUID)(),
+970295c970580
+<     return c.body(import_node_stream13.Readable.toWeb(opened.body), 200, headers);
+---
+>     return c.body(import_node_stream14.Readable.toWeb(opened.body), 200, headers);
+972986c973271
+< var import_node_crypto304 = require("crypto");
+---
+> var import_node_crypto305 = require("crypto");
+973117c973402
+< var bodySha256 = (body2) => (0, import_node_crypto304.createHash)("sha256").update(body2).digest("hex");
+---
+> var bodySha256 = (body2) => (0, import_node_crypto305.createHash)("sha256").update(body2).digest("hex");
+973442c973727
+< var import_node_crypto305 = require("crypto");
+---
+> var import_node_crypto306 = require("crypto");
+973487c973772
+<   return (0, import_node_crypto305.createHmac)("sha256", secret2).update(`${TENANT_HINT_HASH_LABEL}:${normalized3}`).digest("base64url");
+---
+>   return (0, import_node_crypto306.createHmac)("sha256", secret2).update(`${TENANT_HINT_HASH_LABEL}:${normalized3}`).digest("base64url");
+974434c974719
+< var import_node_crypto306 = require("crypto");
+---
+> var import_node_crypto307 = require("crypto");
+974469c974754
+<   const sha25617 = (0, import_node_crypto306.createHash)("sha256").update(buffer).digest("hex");
+---
+>   const sha25617 = (0, import_node_crypto307.createHash)("sha256").update(buffer).digest("hex");
+977289c977574
+< var import_node_crypto311 = require("crypto");
+---
+> var import_node_crypto312 = require("crypto");
+977299c977584
+<   const sha25617 = (0, import_node_crypto311.createHash)("sha256").update(buffer).digest("hex");
+---
+>   const sha25617 = (0, import_node_crypto312.createHash)("sha256").update(buffer).digest("hex");
+977383c977668
+< var import_node_crypto312 = require("crypto");
+---
+> var import_node_crypto313 = require("crypto");
+977444c977729
+<   return (0, import_node_crypto312.createHash)("sha256").update(JSON.stringify(canonical10)).digest("hex");
+---
+>   return (0, import_node_crypto313.createHash)("sha256").update(JSON.stringify(canonical10)).digest("hex");
+977564c977849
+< var import_node_crypto313 = require("crypto");
+---
+> var import_node_crypto314 = require("crypto");
+977731c978016
+<   randomUUID: import_node_crypto313.randomUUID
+---
+>   randomUUID: import_node_crypto314.randomUUID
+978717c979002
+< var import_node_stream14 = require("stream");
+---
+> var import_node_stream15 = require("stream");
+978824c979109
+<       return c.body(import_node_stream14.Readable.toWeb(opened.body), 200, headers);
+---
+>       return c.body(import_node_stream15.Readable.toWeb(opened.body), 200, headers);
+978941c979226
+< var import_node_crypto314 = require("crypto");
+---
+> var import_node_crypto315 = require("crypto");
+978995c979280
+<   return (0, import_node_crypto314.createHash)("sha256").update(value, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto315.createHash)("sha256").update(value, "utf8").digest("hex");
+979003c979288
+<   const value = (secure ? presentedValue(c, name) : null) ?? (0, import_node_crypto314.randomBytes)(32).toString("hex");
+---
+>   const value = (secure ? presentedValue(c, name) : null) ?? (0, import_node_crypto315.randomBytes)(32).toString("hex");
+979024c979309
+<   return (0, import_node_crypto314.timingSafeEqual)(Buffer.from(hashCheckoutReturnBinding(value), "hex"), Buffer.from(storedHash, "hex"));
+---
+>   return (0, import_node_crypto315.timingSafeEqual)(Buffer.from(hashCheckoutReturnBinding(value), "hex"), Buffer.from(storedHash, "hex"));
+979414c979699
+< var import_node_crypto318 = require("crypto");
+---
+> var import_node_crypto319 = require("crypto");
+980589c980874
+<     const key18 = `agreement-public:${op}:${(0, import_node_crypto318.createHash)("sha256").update(token3).digest("hex")}`;
+---
+>     const key18 = `agreement-public:${op}:${(0, import_node_crypto319.createHash)("sha256").update(token3).digest("hex")}`;
+980766c981051
+< var import_node_crypto319 = require("crypto");
+---
+> var import_node_crypto320 = require("crypto");
+980947c981232
+<       const termsHash = (0, import_node_crypto319.createHash)("sha256").update(JSON.stringify([card2.feeTerms, bank?.feeTerms, card2.scheduleTerms])).digest("hex");
+---
+>       const termsHash = (0, import_node_crypto320.createHash)("sha256").update(JSON.stringify([card2.feeTerms, bank?.feeTerms, card2.scheduleTerms])).digest("hex");
+982461c982746
+< var import_node_crypto323 = require("crypto");
+---
+> var import_node_crypto324 = require("crypto");
+982467c982752
+<   return (0, import_node_crypto323.timingSafeEqual)(left, right);
+---
+>   return (0, import_node_crypto324.timingSafeEqual)(left, right);
+982491c982776
+<     expected = (0, import_node_crypto323.createHmac)("sha256", key18).update(`${id7}.${timestamp279}.${rawBody2}`, "utf8").digest("base64");
+---
+>     expected = (0, import_node_crypto324.createHmac)("sha256", key18).update(`${id7}.${timestamp279}.${rawBody2}`, "utf8").digest("base64");
+982512c982797
+< var import_node_crypto324 = require("crypto");
+---
+> var import_node_crypto325 = require("crypto");
+982522c982807
+<   const token3 = (0, import_node_crypto324.randomUUID)();
+---
+>   const token3 = (0, import_node_crypto325.randomUUID)();
+983941c984226
+< var import_node_crypto325 = require("crypto");
+---
+> var import_node_crypto326 = require("crypto");
+983997c984282
+<       (0, import_drizzle_orm1840.eq)(billingLinkTokens.tokenHash, (0, import_node_crypto325.createHash)("sha256").update(token3, "utf8").digest("hex")),
+---
+>       (0, import_drizzle_orm1840.eq)(billingLinkTokens.tokenHash, (0, import_node_crypto326.createHash)("sha256").update(token3, "utf8").digest("hex")),
+984452c984737
+< var import_node_crypto326 = require("crypto");
+---
+> var import_node_crypto327 = require("crypto");
+984459c984744
+<   return (0, import_node_crypto326.createHash)("sha256").update(token3, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto327.createHash)("sha256").update(token3, "utf8").digest("hex");
+985432c985717
+< var import_node_stream15 = require("stream");
+---
+> var import_node_stream16 = require("stream");
+985575c985860
+<     return c.body(import_node_stream15.Readable.toWeb(opened.body), 200, headers);
+---
+>     return c.body(import_node_stream16.Readable.toWeb(opened.body), 200, headers);
+989749c990034
+< var import_node_crypto327 = require("crypto");
+---
+> var import_node_crypto328 = require("crypto");
+989940c990225
+<   return (0, import_node_crypto327.createHash)("sha256").update(lines.join("\n")).digest("hex");
+---
+>   return (0, import_node_crypto328.createHash)("sha256").update(lines.join("\n")).digest("hex");
+991252c991537
+< var import_node_crypto329 = require("crypto");
+---
+> var import_node_crypto330 = require("crypto");
+991265c991550
+< var DUMMY_HASH = (0, import_node_crypto329.createHash)("sha256").update("portal-scim-no-such-token").digest("hex");
+---
+> var DUMMY_HASH = (0, import_node_crypto330.createHash)("sha256").update("portal-scim-no-such-token").digest("hex");
+991291c991576
+<   return (0, import_node_crypto329.createHash)("sha256").update(secret2).digest("hex");
+---
+>   return (0, import_node_crypto330.createHash)("sha256").update(secret2).digest("hex");
+991296c991581
+<   return given.length === expected.length && (0, import_node_crypto329.timingSafeEqual)(given, expected);
+---
+>   return given.length === expected.length && (0, import_node_crypto330.timingSafeEqual)(given, expected);
+991378,991379c991663,991664
+<     const id7 = (0, import_node_crypto329.randomUUID)();
+<     const secret2 = (0, import_node_crypto329.randomBytes)(32).toString("base64url");
+---
+>     const id7 = (0, import_node_crypto330.randomUUID)();
+>     const secret2 = (0, import_node_crypto330.randomBytes)(32).toString("base64url");
+997026c997311
+< var import_node_crypto332 = require("crypto");
+---
+> var import_node_crypto333 = require("crypto");
+997035c997320
+<   return new import_jose15.SignJWT({ pageId: input2.pageId, orgId: input2.orgId, purpose: PURPOSE2 }).setProtectedHeader(buildHeader(signKey.kid)).setJti((0, import_node_crypto332.randomUUID)()).setIssuedAt(now2).setExpirationTime(now2 + TRUST_PREVIEW_TTL_SECONDS).setIssuer(ISSUER4).setAudience(AUDIENCE3).sign(signKey.key);
+---
+>   return new import_jose15.SignJWT({ pageId: input2.pageId, orgId: input2.orgId, purpose: PURPOSE2 }).setProtectedHeader(buildHeader(signKey.kid)).setJti((0, import_node_crypto333.randomUUID)()).setIssuedAt(now2).setExpirationTime(now2 + TRUST_PREVIEW_TTL_SECONDS).setIssuer(ISSUER4).setAudience(AUDIENCE3).sign(signKey.key);
+997342c997627
+< var import_node_stream16 = require("stream");
+---
+> var import_node_stream17 = require("stream");
+997527c997812
+<   return c.body(import_node_stream16.Readable.toWeb(opened.body), 200, headers);
+---
+>   return c.body(import_node_stream17.Readable.toWeb(opened.body), 200, headers);
+997673c997958
+< var import_node_crypto333 = require("crypto");
+---
+> var import_node_crypto334 = require("crypto");
+997714c997999
+< var cacheKey3 = (kid, sub, snapshotId, lastEvaluatedAt) => `${trustAttestationCachePrefix(kid)}${(0, import_node_crypto333.createHash)("sha256").update(sub).digest("hex")}:${snapshotId}:${lastEvaluatedAt.getTime()}:cis${trustCisFrameworkViewEnabled() ? 1 : 0}`;
+---
+> var cacheKey3 = (kid, sub, snapshotId, lastEvaluatedAt) => `${trustAttestationCachePrefix(kid)}${(0, import_node_crypto334.createHash)("sha256").update(sub).digest("hex")}:${snapshotId}:${lastEvaluatedAt.getTime()}:cis${trustCisFrameworkViewEnabled() ? 1 : 0}`;
+997758c998043
+<   }).setProtectedHeader({ alg: TRUST_SIGNING_ALG, kid: signer.kid, typ: TRUST_ATTESTATION_TYP }).setIssuer(issuer).setSubject(canonicalUrl).setIssuedAt(nowSeconds2).setExpirationTime(exp).setJti((0, import_node_crypto333.randomUUID)()).sign(signer.privateKey);
+---
+>   }).setProtectedHeader({ alg: TRUST_SIGNING_ALG, kid: signer.kid, typ: TRUST_ATTESTATION_TYP }).setIssuer(issuer).setSubject(canonicalUrl).setIssuedAt(nowSeconds2).setExpirationTime(exp).setJti((0, import_node_crypto334.randomUUID)()).sign(signer.privateKey);
+998260c998545
+< var import_node_crypto335 = require("crypto");
+---
+> var import_node_crypto336 = require("crypto");
+998277c998562
+< var import_node_crypto334 = require("crypto");
+---
+> var import_node_crypto335 = require("crypto");
+998285c998570
+<   return (0, import_node_crypto334.createHash)("sha256").update(raw, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto335.createHash)("sha256").update(raw, "utf8").digest("hex");
+998442c998727
+< var sha25614 = (s) => (0, import_node_crypto335.createHash)("sha256").update(s, "utf8").digest("hex");
+---
+> var sha25614 = (s) => (0, import_node_crypto336.createHash)("sha256").update(s, "utf8").digest("hex");
+998958,998959c999243,999244
+< var import_node_crypto336 = require("crypto");
+< var import_node_stream17 = require("stream");
+---
+> var import_node_crypto337 = require("crypto");
+> var import_node_stream18 = require("stream");
+998978c999263
+< var sha25615 = (s) => (0, import_node_crypto336.createHash)("sha256").update(s, "utf8").digest("hex");
+---
+> var sha25615 = (s) => (0, import_node_crypto337.createHash)("sha256").update(s, "utf8").digest("hex");
+999065c999350
+<   return c.body(import_node_stream17.Readable.toWeb(opened.body), 200, headers);
+---
+>   return c.body(import_node_stream18.Readable.toWeb(opened.body), 200, headers);
+999218c999503
+< var import_node_crypto337 = require("crypto");
+---
+> var import_node_crypto338 = require("crypto");
+999301c999586
+<     return (0, import_node_crypto337.createHash)("sha256").update(value).digest("hex").slice(0, 32);
+---
+>     return (0, import_node_crypto338.createHash)("sha256").update(value).digest("hex").slice(0, 32);
+1006266c1006551
+< var import_node_stream18 = require("stream");
+---
+> var import_node_stream19 = require("stream");
+1006538c1006823
+<   const input2 = typeof params2.manifest === "string" ? import_node_stream18.Readable.from([params2.manifest]) : params2.manifest;
+---
+>   const input2 = typeof params2.manifest === "string" ? import_node_stream19.Readable.from([params2.manifest]) : params2.manifest;
+1007096c1007381
+< var import_node_crypto339 = require("crypto");
+---
+> var import_node_crypto340 = require("crypto");
+1007099c1007384
+< var import_node_crypto338 = require("crypto");
+---
+> var import_node_crypto339 = require("crypto");
+1007226c1007511
+<   const commandId = (0, import_node_crypto338.randomUUID)();
+---
+>   const commandId = (0, import_node_crypto339.randomUUID)();
+1007463c1007748
+<       reservedCommandId = (0, import_node_crypto339.randomUUID)();
+---
+>       reservedCommandId = (0, import_node_crypto340.randomUUID)();
+1013631c1013916
+< var import_node_crypto340 = require("crypto");
+---
+> var import_node_crypto341 = require("crypto");
+1014160c1014445
+<     const connectionId = (0, import_node_crypto340.randomUUID)();
+---
+>     const connectionId = (0, import_node_crypto341.randomUUID)();
+1014720c1015005
+< var import_node_crypto341 = require("crypto");
+---
+> var import_node_crypto342 = require("crypto");
+1014868c1015153
+<     const connectionId = (0, import_node_crypto341.randomUUID)();
+---
+>     const connectionId = (0, import_node_crypto342.randomUUID)();
+1015247c1015532
+< var import_node_crypto342 = require("crypto");
+---
+> var import_node_crypto343 = require("crypto");
+1015354c1015639
+<     const secret2 = (0, import_node_crypto342.randomBytes)(32).toString("base64url");
+---
+>     const secret2 = (0, import_node_crypto343.randomBytes)(32).toString("base64url");
+1016540c1016825
+< var import_node_crypto344 = require("crypto");
+---
+> var import_node_crypto345 = require("crypto");
+1016552c1016837
+< var STYLE_HASH = (0, import_node_crypto344.createHash)("sha256").update(STYLE).digest("base64");
+---
+> var STYLE_HASH = (0, import_node_crypto345.createHash)("sha256").update(STYLE).digest("base64");
+1018925c1019210
+< var import_node_crypto345 = require("crypto");
+---
+> var import_node_crypto346 = require("crypto");
+1018990c1019275
+<   return (0, import_node_crypto345.createHash)("sha256").update(text238).digest("hex");
+---
+>   return (0, import_node_crypto346.createHash)("sha256").update(text238).digest("hex");
+1019824c1020109
+< var import_node_crypto346 = require("crypto");
+---
+> var import_node_crypto347 = require("crypto");
+1019873c1020158
+<   return (0, import_node_crypto346.createHash)("sha256").update(buffer).digest("hex");
+---
+>   return (0, import_node_crypto347.createHash)("sha256").update(buffer).digest("hex");
+1022537c1022822
+< var import_node_crypto350 = require("crypto");
+---
+> var import_node_crypto351 = require("crypto");
+1022547c1022832
+< var import_node_crypto349 = require("crypto");
+---
+> var import_node_crypto350 = require("crypto");
+1022556c1022841
+<     code2 += SUPPORT_CODE_ALPHABET[(0, import_node_crypto349.randomInt)(SUPPORT_CODE_ALPHABET.length)];
+---
+>     code2 += SUPPORT_CODE_ALPHABET[(0, import_node_crypto350.randomInt)(SUPPORT_CODE_ALPHABET.length)];
+1022561c1022846
+<   return (0, import_node_crypto349.createHash)("sha256").update(code2).digest("hex");
+---
+>   return (0, import_node_crypto350.createHash)("sha256").update(code2).digest("hex");
+1022668c1022953
+<     const id7 = (0, import_node_crypto350.randomUUID)();
+---
+>     const id7 = (0, import_node_crypto351.randomUUID)();
+1024190c1024475
+< var import_node_crypto351 = require("crypto");
+---
+> var import_node_crypto352 = require("crypto");
+1024217c1024502
+<   const rawKey = `brz_sp_${(0, import_node_crypto351.randomBytes)(32).toString("base64url")}`;
+---
+>   const rawKey = `brz_sp_${(0, import_node_crypto352.randomBytes)(32).toString("base64url")}`;
+1024220c1024505
+<     keyHash: (0, import_node_crypto351.createHash)("sha256").update(rawKey).digest("hex"),
+---
+>     keyHash: (0, import_node_crypto352.createHash)("sha256").update(rawKey).digest("hex"),
+1025703c1025988
+< var import_node_crypto352 = require("crypto");
+---
+> var import_node_crypto353 = require("crypto");
+1025806c1026091
+<     const sourceId = (0, import_node_crypto352.randomUUID)();
+---
+>     const sourceId = (0, import_node_crypto353.randomUUID)();
+1026062c1026347
+< var import_node_crypto353 = require("crypto");
+---
+> var import_node_crypto354 = require("crypto");
+1026122c1026407
+<   return (0, import_node_crypto353.createHash)("sha256").update(rawKey).digest("hex");
+---
+>   return (0, import_node_crypto354.createHash)("sha256").update(rawKey).digest("hex");
+1027484c1027769
+< var import_node_crypto355 = require("crypto");
+---
+> var import_node_crypto356 = require("crypto");
+1027489c1027774
+< var import_node_crypto354 = require("crypto");
+---
+> var import_node_crypto355 = require("crypto");
+1027608c1027893
+<   return (0, import_node_crypto354.createHash)("sha256").update(canonicalJsonStringify(value), "utf8").digest("hex");
+---
+>   return (0, import_node_crypto355.createHash)("sha256").update(canonicalJsonStringify(value), "utf8").digest("hex");
+1027930c1028215
+<   return (0, import_node_crypto355.createHmac)("sha256", key18).update(`${PARTNER_EXPORT_CURSOR_HMAC_DOMAIN}.${encodedPayload}`, "utf8").digest();
+---
+>   return (0, import_node_crypto356.createHmac)("sha256", key18).update(`${PARTNER_EXPORT_CURSOR_HMAC_DOMAIN}.${encodedPayload}`, "utf8").digest();
+1027966c1028251
+<     if (suppliedSignature.length !== expectedSignature.length || !(0, import_node_crypto355.timingSafeEqual)(suppliedSignature, expectedSignature)) {
+---
+>     if (suppliedSignature.length !== expectedSignature.length || !(0, import_node_crypto356.timingSafeEqual)(suppliedSignature, expectedSignature)) {
+1028460c1028745
+< var import_node_crypto356 = require("crypto");
+---
+> var import_node_crypto357 = require("crypto");
+1028467c1028752
+<   const digest9 = (0, import_node_crypto356.createHash)("md5").update(`${namespace}:${sourceIdentity}`).digest("hex").split("");
+---
+>   const digest9 = (0, import_node_crypto357.createHash)("md5").update(`${namespace}:${sourceIdentity}`).digest("hex").split("");
+1029804c1030089
+< var import_node_crypto357 = require("crypto");
+---
+> var import_node_crypto358 = require("crypto");
+1030147c1030432
+<     const requestFingerprint2 = (0, import_node_crypto357.createHash)("sha256").update(JSON.stringify(data2)).digest("hex");
+---
+>     const requestFingerprint2 = (0, import_node_crypto358.createHash)("sha256").update(JSON.stringify(data2)).digest("hex");
+1030543c1030828
+< var import_node_crypto358 = require("crypto");
+---
+> var import_node_crypto359 = require("crypto");
+1030594c1030879
+<   return (0, import_node_crypto358.createHash)("sha256").update(value, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto359.createHash)("sha256").update(value, "utf8").digest("hex");
+1030628c1030913
+<     return (0, import_node_crypto358.createHmac)("sha256", key18).update(`${spec3.hmacDomain}.${encodedPayload}`, "utf8").digest();
+---
+>     return (0, import_node_crypto359.createHmac)("sha256", key18).update(`${spec3.hmacDomain}.${encodedPayload}`, "utf8").digest();
+1030653c1030938
+<       if (supplied.length !== expected.length || !(0, import_node_crypto358.timingSafeEqual)(supplied, expected)) {
+---
+>       if (supplied.length !== expected.length || !(0, import_node_crypto359.timingSafeEqual)(supplied, expected)) {
+1031541c1031826
+< var import_node_crypto359 = require("crypto");
+---
+> var import_node_crypto360 = require("crypto");
+1031559c1031844
+<   return (0, import_node_crypto359.createHash)("sha256").update(canonicalJsonStringify({ route, ticketId, body: plain2 }), "utf8").digest("hex");
+---
+>   return (0, import_node_crypto360.createHash)("sha256").update(canonicalJsonStringify({ route, ticketId, body: plain2 }), "utf8").digest("hex");
+1032287c1032572
+< var import_node_crypto361 = require("crypto");
+---
+> var import_node_crypto362 = require("crypto");
+1032307c1032592
+<   return (0, import_node_crypto361.randomBytes)(32).toString("hex");
+---
+>   return (0, import_node_crypto362.randomBytes)(32).toString("hex");
+1032310c1032595
+<   return (0, import_node_crypto361.createHash)("sha256").update(token3).digest("hex").slice(0, 16);
+---
+>   return (0, import_node_crypto362.createHash)("sha256").update(token3).digest("hex").slice(0, 16);
+1032609c1032894
+< var import_node_crypto362 = require("crypto");
+---
+> var import_node_crypto363 = require("crypto");
+1032998,1032999c1033283,1033284
+<     const rawChildKey = (0, import_node_crypto362.randomBytes)(32).toString("hex");
+<     const rawChildSecret = (0, import_node_crypto362.randomBytes)(32).toString("hex");
+---
+>     const rawChildKey = (0, import_node_crypto363.randomBytes)(32).toString("hex");
+>     const rawChildSecret = (0, import_node_crypto363.randomBytes)(32).toString("hex");
+1055952c1056237
+< var import_node_crypto365 = __toESM(require("crypto"), 1);
+---
+> var import_node_crypto366 = __toESM(require("crypto"), 1);
+1055960c1056245
+< var import_node_crypto363 = __toESM(require("crypto"), 1);
+---
+> var import_node_crypto364 = __toESM(require("crypto"), 1);
+1055998c1056283
+<   return a.length === b.length && import_node_crypto363.default.timingSafeEqual(a, b);
+---
+>   return a.length === b.length && import_node_crypto364.default.timingSafeEqual(a, b);
+1056030c1056315
+<       roots.push(new import_node_crypto363.default.X509Certificate(pem));
+---
+>       roots.push(new import_node_crypto364.default.X509Certificate(pem));
+1056080c1056365
+<     jwk = import_node_crypto363.default.createPublicKey({ key: publicKeyDer, format: "der", type: "spki" }).export({ format: "jwk" });
+---
+>     jwk = import_node_crypto364.default.createPublicKey({ key: publicKeyDer, format: "der", type: "spki" }).export({ format: "jwk" });
+1056122c1056407
+<       return new import_node_crypto363.default.X509Certificate(Buffer.from(der));
+---
+>       return new import_node_crypto364.default.X509Certificate(Buffer.from(der));
+1056138c1056423
+<   const expectedNonce = import_node_crypto363.default.createHash("sha256").update(Buffer.concat([authDataBuf, input2.clientDataHash])).digest();
+---
+>   const expectedNonce = import_node_crypto364.default.createHash("sha256").update(Buffer.concat([authDataBuf, input2.clientDataHash])).digest();
+1056144c1056429
+<   const derivedKeyId2 = import_node_crypto363.default.createHash("sha256").update(uncompressedEcPoint(attestedPublicKeyDer)).digest();
+---
+>   const derivedKeyId2 = import_node_crypto364.default.createHash("sha256").update(uncompressedEcPoint(attestedPublicKeyDer)).digest();
+1056148c1056433
+<   const expectedRpIdHash = import_node_crypto363.default.createHash("sha256").update(input2.appId, "utf8").digest();
+---
+>   const expectedRpIdHash = import_node_crypto364.default.createHash("sha256").update(input2.appId, "utf8").digest();
+1056166c1056451
+< var import_node_crypto364 = __toESM(require("crypto"), 1);
+---
+> var import_node_crypto365 = __toESM(require("crypto"), 1);
+1056365c1056650
+<   return import_node_crypto364.default.createHash("sha256").update(key18.export({ format: "der", type: "spki" })).digest("hex");
+---
+>   return import_node_crypto365.default.createHash("sha256").update(key18.export({ format: "der", type: "spki" })).digest("hex");
+1056369c1056654
+<   return blocks.map((block3) => new import_node_crypto364.default.X509Certificate(block3));
+---
+>   return blocks.map((block3) => new import_node_crypto365.default.X509Certificate(block3));
+1056514c1056799
+<     chain2 = chainDer.map((der) => new import_node_crypto364.default.X509Certificate(der));
+---
+>     chain2 = chainDer.map((der) => new import_node_crypto365.default.X509Certificate(der));
+1056522c1056807
+<   const challengeMatches = desc415.attestationChallenge.length === input2.expectedChallenge.length && import_node_crypto364.default.timingSafeEqual(desc415.attestationChallenge, input2.expectedChallenge);
+---
+>   const challengeMatches = desc415.attestationChallenge.length === input2.expectedChallenge.length && import_node_crypto365.default.timingSafeEqual(desc415.attestationChallenge, input2.expectedChallenge);
+1056604c1056889
+<   return import_node_crypto365.default.createHash("sha256").update(
+---
+>   return import_node_crypto366.default.createHash("sha256").update(
+1056616c1056901
+<   return import_node_crypto365.default.createHash("sha256").update(
+---
+>   return import_node_crypto366.default.createHash("sha256").update(
+1056627c1056912
+<     attemptId: import_node_crypto365.default.randomUUID(),
+---
+>     attemptId: import_node_crypto366.default.randomUUID(),
+1056629c1056914
+<     challenge: import_node_crypto365.default.randomBytes(32).toString("base64url"),
+---
+>     challenge: import_node_crypto366.default.randomBytes(32).toString("base64url"),
+1056767,1056768c1057052,1057053
+<       attestedAppAttestKeySha256: import_node_crypto365.default.createHash("sha256").update(attested.attestedPublicKeyDer).digest("hex"),
+<       receiptSha256: import_node_crypto365.default.createHash("sha256").update(Buffer.from(attested.receiptB64, "base64")).digest("hex")
+---
+>       attestedAppAttestKeySha256: import_node_crypto366.default.createHash("sha256").update(attested.attestedPublicKeyDer).digest("hex"),
+>       receiptSha256: import_node_crypto366.default.createHash("sha256").update(Buffer.from(attested.receiptB64, "base64")).digest("hex")
+1063081c1063366
+< var import_node_crypto366 = require("crypto");
+---
+> var import_node_crypto367 = require("crypto");
+1063275c1063560
+<     const scopeHash = (0, import_node_crypto366.createHash)("sha256").update(`presence:${authority2.digest}:${siteId}`).digest("hex").slice(0, 24);
+---
+>     const scopeHash = (0, import_node_crypto367.createHash)("sha256").update(`presence:${authority2.digest}:${siteId}`).digest("hex").slice(0, 24);
+1063281c1063566
+<         id: `presentation:overview:${scopeHash}:visitor-${(0, import_node_crypto366.createHash)("sha256").update(row2.device_id).digest("hex").slice(0, 40)}`,
+---
+>         id: `presentation:overview:${scopeHash}:visitor-${(0, import_node_crypto367.createHash)("sha256").update(row2.device_id).digest("hex").slice(0, 40)}`,
+1066676c1066961
+< var import_node_stream19 = require("stream");
+---
+> var import_node_stream20 = require("stream");
+1067539c1067824
+<     return c.body(import_node_stream19.Readable.toWeb(opened.body), 200, headers);
+---
+>     return c.body(import_node_stream20.Readable.toWeb(opened.body), 200, headers);
+1070266c1070551
+< var import_node_stream20 = require("stream");
+---
+> var import_node_stream21 = require("stream");
+1070345c1070630
+<     return c.body(import_node_stream20.Readable.toWeb(opened.body), 200, headers);
+---
+>     return c.body(import_node_stream21.Readable.toWeb(opened.body), 200, headers);
+1078976c1079261
+< var import_node_crypto369 = require("crypto");
+---
+> var import_node_crypto370 = require("crypto");
+1079227c1079512
+<     const sha25617 = (0, import_node_crypto369.createHash)("sha256").update(sample2).digest("hex");
+---
+>     const sha25617 = (0, import_node_crypto370.createHash)("sha256").update(sample2).digest("hex");
+1079237c1079522
+<       testedDigest: (0, import_node_crypto369.createHash)("sha256").update(bundleJson, "utf8").digest("hex"),
+---
+>       testedDigest: (0, import_node_crypto370.createHash)("sha256").update(bundleJson, "utf8").digest("hex"),
+1083417c1083702
+< var import_node_crypto370 = require("crypto");
+---
+> var import_node_crypto371 = require("crypto");
+1083420c1083705
+< var import_node_stream21 = require("stream");
+---
+> var import_node_stream22 = require("stream");
+1083464c1083749
+<       const nodeStream = import_node_stream21.Readable.fromWeb(body2);
+---
+>       const nodeStream = import_node_stream22.Readable.fromWeb(body2);
+1083505c1083790
+<         const hash2 = (0, import_node_crypto370.createHash)("sha256");
+---
+>         const hash2 = (0, import_node_crypto371.createHash)("sha256");
+1083566c1083851
+< var import_node_crypto373 = require("crypto");
+---
+> var import_node_crypto374 = require("crypto");
+1083574c1083859
+< var import_node_crypto372 = require("crypto");
+---
+> var import_node_crypto373 = require("crypto");
+1083578c1083863
+< var import_node_stream22 = require("stream");
+---
+> var import_node_stream23 = require("stream");
+1083671c1083956
+< var PROCESS_INSTANCE_ID = (0, import_node_crypto372.randomUUID)();
+---
+> var PROCESS_INSTANCE_ID = (0, import_node_crypto373.randomUUID)();
+1083805c1084090
+<     const uploadId = (0, import_node_crypto372.randomUUID)();
+---
+>     const uploadId = (0, import_node_crypto373.randomUUID)();
+1083849c1084134
+<   const [session3] = await db.update(softwareUploadSessions).set({ ownerInstanceId: (0, import_node_crypto372.randomUUID)() }).where(ownedSessionCondition(owner, uploadId, catalogId)).returning();
+---
+>   const [session3] = await db.update(softwareUploadSessions).set({ ownerInstanceId: (0, import_node_crypto373.randomUUID)() }).where(ownedSessionCondition(owner, uploadId, catalogId)).returning();
+1083882c1084167
+<   const chunkPath = (0, import_node_path31.join)(dir, `chunk-${offset2}-${(0, import_node_crypto372.randomUUID)()}-${last?.token ?? "first"}`);
+---
+>   const chunkPath = (0, import_node_path31.join)(dir, `chunk-${offset2}-${(0, import_node_crypto373.randomUUID)()}-${last?.token ?? "first"}`);
+1083893c1084178
+<   const counter6 = new import_node_stream22.Transform({
+---
+>   const counter6 = new import_node_stream23.Transform({
+1083903c1084188
+<       import_node_stream22.Readable.fromWeb(body2),
+---
+>       import_node_stream23.Readable.fromWeb(body2),
+1084043c1084328
+<       const counter6 = new import_node_stream22.Transform({
+---
+>       const counter6 = new import_node_stream23.Transform({
+1084055c1084340
+<           import_node_stream22.Readable.fromWeb(body2),
+---
+>           import_node_stream23.Readable.fromWeb(body2),
+1084156c1084441
+<         packagePath = (0, import_node_path31.join)(uploadSessionChunkDir(session3.tempPath), `assembled-${(0, import_node_crypto372.randomUUID)()}`);
+---
+>         packagePath = (0, import_node_path31.join)(uploadSessionChunkDir(session3.tempPath), `assembled-${(0, import_node_crypto373.randomUUID)()}`);
+1084187c1084472
+<         const hash2 = (0, import_node_crypto372.createHash)("sha256");
+---
+>         const hash2 = (0, import_node_crypto373.createHash)("sha256");
+1084223c1084508
+<       const versionId = (0, import_node_crypto372.randomUUID)();
+---
+>       const versionId = (0, import_node_crypto373.randomUUID)();
+1085019c1085304
+<     const tempPath = (0, import_node_path32.join)(tempDir, `${(0, import_node_crypto373.randomUUID)()}.upload`);
+---
+>     const tempPath = (0, import_node_path32.join)(tempDir, `${(0, import_node_crypto374.randomUUID)()}.upload`);
+1085131c1085416
+<       const versionId = (0, import_node_crypto373.randomUUID)();
+---
+>       const versionId = (0, import_node_crypto374.randomUUID)();
+1095644c1095929
+< var import_node_crypto375 = require("crypto");
+---
+> var import_node_crypto376 = require("crypto");
+1095664,1095774c1095949
+< 
+< // src/services/tunnelPattern.ts
+< var import_node_net21 = require("net");
+< function ipv6ToBigInt(address) {
+<   let text238 = address;
+<   let tail = [];
+<   const lastColon = text238.lastIndexOf(":");
+<   const last = text238.slice(lastColon + 1);
+<   if (last.includes(".")) {
+<     const octets = last.split(".").map(Number);
+<     tail = [octets[0] << 8 | octets[1], octets[2] << 8 | octets[3]];
+<     text238 = text238.slice(0, lastColon + 1) + "0:0";
+<   }
+<   const [head = "", rest] = text238.split("::");
+<   const headGroups = head ? head.split(":") : [];
+<   const restGroups = rest === void 0 ? [] : rest ? rest.split(":") : [];
+<   const groups = rest === void 0 ? headGroups : [...headGroups, ...Array(8 - headGroups.length - restGroups.length).fill("0"), ...restGroups];
+<   const words3 = groups.map((g) => parseInt(g, 16));
+<   if (tail.length === 2) {
+<     words3[6] = tail[0];
+<     words3[7] = tail[1];
+<   }
+<   return words3.reduce((acc, word) => acc << 16n | BigInt(word), 0n);
+< }
+< var IPV4_MAPPED_PREFIX = 0xffffn;
+< function ipv4ToBigInt(address) {
+<   return address.split(".").reduce((acc, octet) => acc << 8n | BigInt(Number(octet)), 0n);
+< }
+< function bitsOf(family3) {
+<   return family3 === 4 ? 32 : 128;
+< }
+< function parseAddress(text238) {
+<   if (text238.includes("%")) return null;
+<   const family3 = (0, import_node_net21.isIP)(text238);
+<   if (family3 === 4) return { family: 4, value: ipv4ToBigInt(text238) };
+<   if (family3 !== 6) return null;
+<   const value = ipv6ToBigInt(text238);
+<   if (value >> 32n === IPV4_MAPPED_PREFIX) return { family: 4, value: value & 0xffffffffn };
+<   return { family: 6, value };
+< }
+< function parseNetwork(prefix2) {
+<   if (prefix2 !== prefix2.trim() || prefix2.includes("%")) return null;
+<   const parts2 = prefix2.split("/");
+<   if (parts2.length > 2) return null;
+<   const [base15 = "", lengthText] = parts2;
+<   const family3 = (0, import_node_net21.isIP)(base15);
+<   if (family3 !== 4 && family3 !== 6) return null;
+<   const maxLength = bitsOf(family3);
+<   let length2 = maxLength;
+<   if (lengthText !== void 0) {
+<     if (!/^\d{1,3}$/.test(lengthText)) return null;
+<     length2 = Number(lengthText);
+<     if (length2 > maxLength) return null;
+<   }
+<   if (family3 === 4) return { family: 4, value: ipv4ToBigInt(base15), length: length2 };
+<   const value = ipv6ToBigInt(base15);
+<   if (length2 < 128 && (value & (1n << BigInt(128 - length2)) - 1n) !== 0n) return null;
+<   if (length2 >= 96 && value >> 32n === IPV4_MAPPED_PREFIX) {
+<     return { family: 4, value: value & 0xffffffffn, length: length2 - 96 };
+<   }
+<   return { family: 6, value, length: length2 };
+< }
+< function validTunnelNetwork(prefix2) {
+<   return parseNetwork(prefix2) !== null;
+< }
+< function tunnelNetworkContains(prefix2, host2) {
+<   const network2 = parseNetwork(prefix2);
+<   const address = parseAddress(host2);
+<   if (!network2 || !address || network2.family !== address.family) return false;
+<   const shift = BigInt(bitsOf(network2.family) - network2.length);
+<   return address.value >> shift === network2.value >> shift;
+< }
+< function parseTunnelDestinationPattern(pattern) {
+<   const separator = pattern.lastIndexOf(":");
+<   if (separator <= 0 || separator === pattern.length - 1) return null;
+<   const network2 = pattern.slice(0, separator);
+<   const ports = pattern.slice(separator + 1);
+<   if (!validTunnelNetwork(network2)) return null;
+<   if (ports === "*") return { network: network2, min: 1, max: 65535 };
+<   if (!/^\d{1,5}(?:-\d{1,5})?$/.test(ports)) return null;
+<   const [min4 = 0, max13 = min4] = ports.split("-").map(Number);
+<   if (min4 < 1 || max13 > 65535 || min4 > max13) return null;
+<   return { network: network2, min: min4, max: max13 };
+< }
+< function validTunnelPattern(direction3, pattern) {
+<   return direction3 === "source" ? validTunnelNetwork(pattern) : parseTunnelDestinationPattern(pattern) !== null;
+< }
+< function tunnelDestinationMatches(pattern, host2, port2) {
+<   const rule2 = parseTunnelDestinationPattern(pattern);
+<   return rule2 !== null && port2 >= rule2.min && port2 <= rule2.max && tunnelNetworkContains(rule2.network, host2);
+< }
+< var BLOCKED_NETWORKS = [
+<   { cidr: "127.0.0.0/8", reason: "localhost" },
+<   { cidr: "::1/128", reason: "localhost" },
+<   { cidr: "169.254.0.0/16", reason: "link-local / cloud metadata (SSRF prevention)" },
+<   { cidr: "fe80::/10", reason: "link-local" },
+<   { cidr: "fd00:ec2::254/128", reason: "cloud metadata" },
+<   { cidr: "fd20:ce::254/128", reason: "cloud metadata" }
+< ];
+< function tunnelTargetBlockReason(host2, port2, isVNC) {
+<   const family3 = (0, import_node_net21.isIP)(host2);
+<   if (family3 === 0) return null;
+<   if (tunnelNetworkContains("0.0.0.0/32", host2) || tunnelNetworkContains("::/128", host2)) return "Wildcard bind address";
+<   if (isVNC && host2 === "127.0.0.1" && port2 === 5900) return null;
+<   for (const { cidr: cidr4, reason: reason5 } of BLOCKED_NETWORKS) {
+<     if (tunnelNetworkContains(cidr4, host2)) return reason5;
+<   }
+<   return null;
+< }
+< 
+< // src/routes/tunnels.ts
+---
+> init_tunnelPattern();
+1096873c1097048
+<   const transitionSessionId = (0, import_node_crypto375.randomUUID)();
+---
+>   const transitionSessionId = (0, import_node_crypto376.randomUUID)();
+1096969c1097144
+<   const transitionTunnelId = (0, import_node_crypto375.randomUUID)();
+---
+>   const transitionTunnelId = (0, import_node_crypto376.randomUUID)();
+1103616c1103791
+< var import_node_crypto386 = require("crypto");
+---
+> var import_node_crypto387 = require("crypto");
+1105933c1106108
+<       dedupeKey: `manual:${(0, import_node_crypto386.randomUUID)()}`,
+---
+>       dedupeKey: `manual:${(0, import_node_crypto387.randomUUID)()}`,
+1106123c1106298
+< var import_node_stream23 = require("stream");
+---
+> var import_node_stream24 = require("stream");
+1106160c1106335
+<   return c.body(import_node_stream23.Readable.toWeb(stream), 200, {
+---
+>   return c.body(import_node_stream24.Readable.toWeb(stream), 200, {
+1107553c1107728
+< var import_node_crypto387 = require("crypto");
+---
+> var import_node_crypto388 = require("crypto");
+1107733c1107908
+<     const result8 = await launchFleetDesignRun(auth, { orgId: orgId2, ...siteId ? { siteId } : {} }, `design-manual-${(0, import_node_crypto387.randomUUID)()}`);
+---
+>     const result8 = await launchFleetDesignRun(auth, { orgId: orgId2, ...siteId ? { siteId } : {} }, `design-manual-${(0, import_node_crypto388.randomUUID)()}`);
+1107945c1108120
+< var import_node_crypto388 = require("crypto");
+---
+> var import_node_crypto389 = require("crypto");
+1107966c1108141
+<     const result8 = await launchPatchPlanRun(auth, orgId2, `patch-manual-${(0, import_node_crypto388.randomUUID)()}`);
+---
+>     const result8 = await launchPatchPlanRun(auth, orgId2, `patch-manual-${(0, import_node_crypto389.randomUUID)()}`);
+1110802c1110977
+< var import_node_crypto390 = require("crypto");
+---
+> var import_node_crypto391 = require("crypto");
+1112112c1112287
+< var import_node_crypto389 = require("crypto");
+---
+> var import_node_crypto390 = require("crypto");
+1112123c1112298
+<   return Buffer.from((0, import_node_crypto389.hkdfSync)("sha256", secret2 || TEST_ONLY_SECRET2, HKDF_SALT2, HKDF_INFO2, 32));
+---
+>   return Buffer.from((0, import_node_crypto390.hkdfSync)("sha256", secret2 || TEST_ONLY_SECRET2, HKDF_SALT2, HKDF_INFO2, 32));
+1112126c1112301
+<   return (0, import_node_crypto389.createHmac)("sha256", key18).update(part2).digest();
+---
+>   return (0, import_node_crypto390.createHmac)("sha256", key18).update(part2).digest();
+1112146c1112321
+<   if (given.length !== expected.length || !(0, import_node_crypto389.timingSafeEqual)(given, expected)) return INVALID2;
+---
+>   if (given.length !== expected.length || !(0, import_node_crypto390.timingSafeEqual)(given, expected)) return INVALID2;
+1113042c1113217
+<   return `${MCP_SERVER_SESSION_PREFIX}${(0, import_node_crypto390.randomBytes)(16).toString("hex")}`;
+---
+>   return `${MCP_SERVER_SESSION_PREFIX}${(0, import_node_crypto391.randomBytes)(16).toString("hex")}`;
+1113174c1113349
+<           sessionIdHash: (0, import_node_crypto390.createHash)("sha256").update(sessionIdFromHeader).digest("hex").slice(0, 12),
+---
+>           sessionIdHash: (0, import_node_crypto391.createHash)("sha256").update(sessionIdFromHeader).digest("hex").slice(0, 12),
+1115533c1115708
+< var import_node_stream24 = require("stream");
+---
+> var import_node_stream25 = require("stream");
+1115541c1115716
+< var import_node_crypto391 = require("crypto");
+---
+> var import_node_crypto392 = require("crypto");
+1115732c1115907
+<   const id7 = (0, import_node_crypto391.randomUUID)();
+---
+>   const id7 = (0, import_node_crypto392.randomUUID)();
+1115736c1115911
+<   const sha25617 = (0, import_node_crypto391.createHash)("sha256").update(bytes2).digest("hex");
+---
+>   const sha25617 = (0, import_node_crypto392.createHash)("sha256").update(bytes2).digest("hex");
+1116127c1116302
+< var import_node_crypto392 = require("crypto");
+---
+> var import_node_crypto393 = require("crypto");
+1116136c1116311
+<   const hash2 = (0, import_node_crypto392.createHash)("sha256");
+---
+>   const hash2 = (0, import_node_crypto393.createHash)("sha256");
+1116614c1116789
+<     return c.body(Buffer.isBuffer(body2) ? new Uint8Array(body2) : import_node_stream24.Readable.toWeb(body2), 200, {
+---
+>     return c.body(Buffer.isBuffer(body2) ? new Uint8Array(body2) : import_node_stream25.Readable.toWeb(body2), 200, {
+1131307c1131482
+< var import_node_crypto396 = require("crypto");
+---
+> var import_node_crypto397 = require("crypto");
+1131316c1131491
+< var import_node_crypto393 = require("crypto");
+---
+> var import_node_crypto394 = require("crypto");
+1131349c1131524
+<     return (0, import_node_crypto393.createHmac)("sha256", key18).update(`${config3.hmacContext}.${payload2}`).digest();
+---
+>     return (0, import_node_crypto394.createHmac)("sha256", key18).update(`${config3.hmacContext}.${payload2}`).digest();
+1131396c1131571
+<     if (provided.length !== expected.length || !(0, import_node_crypto393.timingSafeEqual)(provided, expected)) {
+---
+>     if (provided.length !== expected.length || !(0, import_node_crypto394.timingSafeEqual)(provided, expected)) {
+1131461c1131636
+< var import_node_crypto395 = require("crypto");
+---
+> var import_node_crypto396 = require("crypto");
+1131469c1131644
+< var import_node_crypto394 = require("crypto");
+---
+> var import_node_crypto395 = require("crypto");
+1131481c1131656
+<   return (0, import_node_crypto394.randomBytes)(RANDOM_VALUE_BYTES).toString("base64url");
+---
+>   return (0, import_node_crypto395.randomBytes)(RANDOM_VALUE_BYTES).toString("base64url");
+1131484c1131659
+<   return (0, import_node_crypto394.createHash)("sha256").update(value).digest("hex");
+---
+>   return (0, import_node_crypto395.createHash)("sha256").update(value).digest("hex");
+1131511c1131686
+<   const codeChallenge = (0, import_node_crypto394.createHash)("sha256").update(codeVerifier).digest("base64url");
+---
+>   const codeChallenge = (0, import_node_crypto395.createHash)("sha256").update(codeVerifier).digest("base64url");
+1131932c1132107
+<       const nextAttemptId = (0, import_node_crypto395.randomUUID)();
+---
+>       const nextAttemptId = (0, import_node_crypto396.randomUUID)();
+1132380c1132555
+<         consentAttemptId: (0, import_node_crypto395.randomUUID)(),
+---
+>         consentAttemptId: (0, import_node_crypto396.randomUUID)(),
+1132450c1132625
+<           correlationId: input2.correlationId ?? (0, import_node_crypto395.randomUUID)(),
+---
+>           correlationId: input2.correlationId ?? (0, import_node_crypto396.randomUUID)(),
+1132476c1132651
+<       const nextAttemptId = (0, import_node_crypto395.randomUUID)();
+---
+>       const nextAttemptId = (0, import_node_crypto396.randomUUID)();
+1132876c1133051
+<     correlationId: import_node_crypto396.randomUUID,
+---
+>     correlationId: import_node_crypto397.randomUUID,
+1132887c1133062
+<   return a.length === b.length && (0, import_node_crypto396.timingSafeEqual)(a, b);
+---
+>   return a.length === b.length && (0, import_node_crypto397.timingSafeEqual)(a, b);
+1133336c1133511
+< var import_node_crypto397 = require("crypto");
+---
+> var import_node_crypto398 = require("crypto");
+1133506c1133681
+<       const correlationId = (0, import_node_crypto397.randomUUID)();
+---
+>       const correlationId = (0, import_node_crypto398.randomUUID)();
+1133586c1133761
+<         correlationId: (0, import_node_crypto397.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto398.randomUUID)(),
+1133619c1133794
+<         correlationId: (0, import_node_crypto397.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto398.randomUUID)(),
+1133645c1133820
+<       const correlationId = (0, import_node_crypto397.randomUUID)();
+---
+>       const correlationId = (0, import_node_crypto398.randomUUID)();
+1133685c1133860
+<       const correlationId = (0, import_node_crypto397.randomUUID)();
+---
+>       const correlationId = (0, import_node_crypto398.randomUUID)();
+1133749c1133924
+<         correlationId: (0, import_node_crypto397.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto398.randomUUID)(),
+1133762c1133937
+< var import_node_crypto398 = require("crypto");
+---
+> var import_node_crypto399 = require("crypto");
+1133954c1134129
+<       const correlationId = (0, import_node_crypto398.randomUUID)();
+---
+>       const correlationId = (0, import_node_crypto399.randomUUID)();
+1134034c1134209
+<         correlationId: (0, import_node_crypto398.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto399.randomUUID)(),
+1134067c1134242
+<         correlationId: (0, import_node_crypto398.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto399.randomUUID)(),
+1134093c1134268
+<       const correlationId = (0, import_node_crypto398.randomUUID)();
+---
+>       const correlationId = (0, import_node_crypto399.randomUUID)();
+1134133c1134308
+<       const correlationId = (0, import_node_crypto398.randomUUID)();
+---
+>       const correlationId = (0, import_node_crypto399.randomUUID)();
+1134214c1134389
+<       correlationId: (0, import_node_crypto398.randomUUID)(),
+---
+>       correlationId: (0, import_node_crypto399.randomUUID)(),
+1134249c1134424
+<         correlationId: (0, import_node_crypto398.randomUUID)(),
+---
+>         correlationId: (0, import_node_crypto399.randomUUID)(),
+1135726c1135901
+< var import_node_crypto399 = require("crypto");
+---
+> var import_node_crypto400 = require("crypto");
+1137302c1137477
+<     const sha25617 = (0, import_node_crypto399.createHash)("sha256").update(json6).digest("hex");
+---
+>     const sha25617 = (0, import_node_crypto400.createHash)("sha256").update(json6).digest("hex");
+1140213c1140388
+< var import_node_crypto401 = require("crypto");
+---
+> var import_node_crypto402 = require("crypto");
+1140223c1140398
+< function buildAllocateRequest(txId = (0, import_node_crypto401.randomBytes)(12)) {
+---
+> function buildAllocateRequest(txId = (0, import_node_crypto402.randomBytes)(12)) {
+1140285c1140460
+<   const txId = (0, import_node_crypto401.randomBytes)(12);
+---
+>   const txId = (0, import_node_crypto402.randomBytes)(12);
+1141696c1141871
+< var import_node_crypto403 = require("crypto");
+---
+> var import_node_crypto404 = require("crypto");
+1141720c1141895
+<   if ((0, import_node_crypto403.createHash)("sha256").update(bytes2).digest("hex") !== expectedSha256) {
+---
+>   if ((0, import_node_crypto404.createHash)("sha256").update(bytes2).digest("hex") !== expectedSha256) {
+1141728c1141903
+< var import_node_crypto404 = require("crypto");
+---
+> var import_node_crypto405 = require("crypto");
+1141782c1141957
+<   const revision8 = (0, import_node_crypto404.createHash)("sha256").update(JSON.stringify({ apiVersion: API_VERSION4, extensions: extensions2 })).digest("hex");
+---
+>   const revision8 = (0, import_node_crypto405.createHash)("sha256").update(JSON.stringify({ apiVersion: API_VERSION4, extensions: extensions2 })).digest("hex");
+1141787c1141962
+< var import_node_crypto405 = require("crypto");
+---
+> var import_node_crypto406 = require("crypto");
+1141851c1142026
+<   return (0, import_node_crypto405.createHmac)("sha256", key18).update(`${TOKEN_SIGNATURE_DOMAIN}${payload2}`).digest();
+---
+>   return (0, import_node_crypto406.createHmac)("sha256", key18).update(`${TOKEN_SIGNATURE_DOMAIN}${payload2}`).digest();
+1141888c1142063
+<     return supplied.length === expected.length && (0, import_node_crypto405.timingSafeEqual)(supplied, expected);
+---
+>     return supplied.length === expected.length && (0, import_node_crypto406.timingSafeEqual)(supplied, expected);
+1142178c1142353
+< var import_node_crypto406 = require("crypto");
+---
+> var import_node_crypto407 = require("crypto");
+1142311c1142486
+<   const id7 = (0, import_node_crypto406.randomUUID)();
+---
+>   const id7 = (0, import_node_crypto407.randomUUID)();
+1150471c1150646
+< var import_node_crypto440 = require("crypto");
+---
+> var import_node_crypto441 = require("crypto");
+1152735c1152910
+< var import_node_crypto438 = require("crypto");
+---
+> var import_node_crypto439 = require("crypto");
+1152969c1153144
+< var import_node_crypto439 = require("crypto");
+---
+> var import_node_crypto440 = require("crypto");
+1152984c1153159
+<   const contentHash2 = (0, import_node_crypto439.createHash)("sha256").update(bytes2).digest("hex");
+---
+>   const contentHash2 = (0, import_node_crypto440.createHash)("sha256").update(bytes2).digest("hex");
+1156115c1156290
+<         sha256: (0, import_node_crypto440.createHash)("sha256").update(bytes2).digest("hex"),
+---
+>         sha256: (0, import_node_crypto441.createHash)("sha256").update(bytes2).digest("hex"),
+1156121c1156296
+<   const digest9 = (0, import_node_crypto440.createHash)("sha256").update([...files.keys()].sort().map((key18) => `${key18}:${files.get(key18).sha256}`).join("\n")).digest("hex");
+---
+>   const digest9 = (0, import_node_crypto441.createHash)("sha256").update([...files.keys()].sort().map((key18) => `${key18}:${files.get(key18).sha256}`).join("\n")).digest("hex");
+1157985a1158161,1158357
+> // src/routes/tunnelHostUpgrade.ts
+> var import_node_net25 = require("net");
+> var import_node_tls = require("tls");
+> var import_cookie6 = require("hono/utils/cookie");
+> init_tunnelOrigin();
+> init_tunnelHostDispatch();
+> init_auditService();
+> init_deviceStream();
+> init_sentry();
+> init_tunnelHttpBudget();
+> init_tunnelHttpMetrics();
+> init_agentWs();
+> init_tunnelHttpCore();
+> var MAX_SOCKETS_PER_TUNNEL = 4;
+> var RECHECK_MS = 15e3;
+> var HANDSHAKE_TIMEOUT_MS = 3e4;
+> var MAX_RESPONSE_HEAD_BYTES = 16 * 1024;
+> var FORWARDED_HANDSHAKE_HEADERS = ["sec-websocket-accept", "sec-websocket-protocol", "sec-websocket-extensions"];
+> var liveConnections = /* @__PURE__ */ new Map();
+> function refuseUpgrade(socket, status3, outcome3) {
+>   recordTunnelHttpOutcome("host", outcome3);
+>   socket.end(`HTTP/1.1 ${status3}\r
+> Connection: close\r
+> Content-Length: 0\r
+> \r
+> `);
+> }
+> async function upgradeUser(req, tunnelId) {
+>   const cookies = (0, import_cookie6.parse)(req.headers.cookie ?? "");
+>   for (const [context, name] of [["frame", TUNNEL_FRAME_COOKIE], ["tab", TUNNEL_TAB_COOKIE]]) {
+>     const userId = await verifyTunnelCookie(cookies[name], tunnelId, { audience: HOST_COOKIE_AUDIENCE, context });
+>     if (userId) return userId;
+>   }
+>   return null;
+> }
+> function readUpgradeAnswer(received2) {
+>   const end = received2.indexOf("\r\n\r\n");
+>   const [status3 = "", ...lines] = received2.subarray(0, end).toString("latin1").split("\r\n");
+>   if (!/^HTTP\/1\.1 101(?: |$)/.test(status3)) return null;
+>   const kept = lines.filter((line5) => FORWARDED_HANDSHAKE_HEADERS.includes(line5.slice(0, line5.indexOf(":")).trim().toLowerCase()));
+>   return {
+>     head: ["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", ...kept, "", ""].join("\r\n"),
+>     rest: received2.subarray(end + 4)
+>   };
+> }
+> async function relayUpgrade(req, socket, head) {
+>   const config3 = getTunnelOriginConfig();
+>   const extraPorts = getTunnelExtraPorts();
+>   const address = config3 && matchTunnelAddress(req.headers.host, config3, extraPorts);
+>   const path15 = req.url ?? "";
+>   if (!config3 || !address || !path15.startsWith("/") || isReservedTunnelPath(path15.split("?")[0])) {
+>     refuseUpgrade(socket, "404 Not Found", "host_rejected");
+>     return;
+>   }
+>   const { tunnelId, extraPort } = address;
+>   const origins = [null, ...extraPorts].map((port2) => ({ port: port2, tunnel: buildTunnelOrigin(config3, tunnelId, port2) }));
+>   if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !origins.some(({ tunnel }) => tunnel === req.headers.origin)) {
+>     refuseUpgrade(socket, "403 Forbidden", "admission_refused");
+>     return;
+>   }
+>   const userId = await upgradeUser(req, tunnelId);
+>   if (!userId) {
+>     refuseUpgrade(socket, "401 Unauthorized", "auth_failed");
+>     return;
+>   }
+>   const gate7 = await runTunnelRequestGates(tunnelId, userId);
+>   if (!gate7.ok) {
+>     refuseUpgrade(socket, `${gate7.status} Refused`, "gate_denied");
+>     return;
+>   }
+>   const session3 = onExtraPort(gate7.session, extraPort);
+>   if ((liveConnections.get(tunnelId) ?? 0) >= MAX_SOCKETS_PER_TUNNEL || !(await checkTunnelHttpRate({ userId, tunnelId, agentId: session3.agentId })).ok) {
+>     refuseUpgrade(socket, "429 Too Many Requests", "rate_limited");
+>     return;
+>   }
+>   const allowlistRules = await destinationRules(session3);
+>   await bumpTunnelActivity(tunnelId, session3.lastActivityAt);
+>   if (socket.destroyed) return;
+>   const wire = new DeviceStream({
+>     agentId: session3.agentId,
+>     targetHost: session3.targetHost,
+>     targetPort: session3.targetPort,
+>     allowlistRules,
+>     sendToAgent: sendCommandToAgent
+>   });
+>   const device = tunnelScheme(session3) === "https" ? (0, import_node_tls.connect)({
+>     socket: wire,
+>     ...(0, import_node_net25.isIP)(session3.targetHost) ? {} : { servername: session3.targetHost },
+>     rejectUnauthorized: !session3.skipTlsVerify
+>   }) : wire;
+>   liveConnections.set(tunnelId, (liveConnections.get(tunnelId) ?? 0) + 1);
+>   let established = false;
+>   let over = false;
+>   const end = (reason5) => {
+>     if (over) return;
+>     over = true;
+>     clearTimeout(handshakeTimer);
+>     clearInterval(recheck2);
+>     const left = (liveConnections.get(tunnelId) ?? 1) - 1;
+>     if (left > 0) liveConnections.set(tunnelId, left);
+>     else liveConnections.delete(tunnelId);
+>     if (reason5) console.warn(`[tunnel-host] live connection ended tunnel=${tunnelId} port=${session3.targetPort} reason=${reason5}`);
+>     if (!established && !socket.destroyed) refuseUpgrade(socket, "502 Bad Gateway", "dispatch_failed");
+>     else socket.destroy();
+>     device.destroy();
+>     wire.destroy();
+>   };
+>   const handshakeTimer = setTimeout(() => end("the device did not answer"), HANDSHAKE_TIMEOUT_MS);
+>   const recheck2 = setInterval(() => {
+>     runTunnelRequestGates(tunnelId, userId).then((again) => again.ok ? bumpTunnelActivity(tunnelId, again.session.lastActivityAt) : end(again.reason)).catch((error2) => {
+>       captureException2(error2);
+>       end("recheck_failed");
+>     });
+>   }, RECHECK_MS);
+>   for (const stream of /* @__PURE__ */ new Set([socket, device, wire])) {
+>     stream.on("error", (error2) => end(error2.message.slice(0, 200)));
+>     stream.on("close", () => end());
+>   }
+>   socket.on("end", () => end());
+>   socket.on("finish", () => end());
+>   const requestHeaders = Object.fromEntries(
+>     Object.entries(req.headers).filter((entry4) => typeof entry4[1] === "string")
+>   );
+>   const forwarded = buildHostModeUpstreamHeaders(requestHeaders, {
+>     tunnelOrigin: buildTunnelOrigin(config3, tunnelId, extraPort),
+>     targetOrigin: deviceTargetOrigin(session3),
+>     otherPorts: origins.map(({ port: port2, tunnel }) => ({ tunnel, device: deviceTargetOrigin(onExtraPort(gate7.session, port2)) }))
+>   });
+>   delete forwarded["accept-encoding"];
+>   for (const name of ["sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
+>     if (requestHeaders[name]) forwarded[name] = [requestHeaders[name]];
+>   }
+>   device.write([
+>     `GET ${path15} HTTP/1.1`,
+>     `Host: ${new URL(deviceTargetOrigin(session3)).host}`,
+>     "Connection: Upgrade",
+>     "Upgrade: websocket",
+>     ...Object.entries(forwarded).flatMap(([name, values]) => values.map((value) => `${name}: ${value}`)),
+>     "",
+>     ""
+>   ].join("\r\n"), "latin1");
+>   let received2 = Buffer.alloc(0);
+>   const onData = (chunk9) => {
+>     received2 = Buffer.concat([received2, chunk9]);
+>     if (!received2.includes("\r\n\r\n")) {
+>       if (received2.length > MAX_RESPONSE_HEAD_BYTES) end("the device sent no valid answer");
+>       return;
+>     }
+>     device.off("data", onData);
+>     device.pause();
+>     const answer = readUpgradeAnswer(received2);
+>     if (!answer) {
+>       end("the device refused the live connection");
+>       return;
+>     }
+>     established = true;
+>     clearTimeout(handshakeTimer);
+>     recordTunnelHttpOutcome("host", "proxied");
+>     void createAuditLogAsync({
+>       orgId: session3.orgId,
+>       actorType: "user",
+>       actorId: userId,
+>       action: "tunnel.proxy.live_connection",
+>       resourceType: "tunnel_session",
+>       resourceId: tunnelId,
+>       details: { deviceId: session3.deviceId, targetHost: session3.targetHost, targetPort: session3.targetPort },
+>       result: "success"
+>     });
+>     socket.write(answer.head, "latin1");
+>     if (answer.rest.length > 0) socket.write(answer.rest);
+>     if (head.length > 0) device.write(head);
+>     socket.pipe(device);
+>     device.pipe(socket);
+>   };
+>   device.on("data", onData);
+> }
+> function installTunnelHostUpgrade(server2) {
+>   const others = server2.listeners("upgrade");
+>   server2.removeAllListeners("upgrade");
+>   server2.on("upgrade", (req, socket, head) => {
+>     const assertion = req.headers[TUNNEL_SITE_ASSERTION_HEADER];
+>     const decision = decideTunnelHost(req.headers.host, assertion === void 0 ? void 0 : String(assertion), getTunnelOriginConfig());
+>     if (decision.kind !== "tunnel") {
+>       for (const listener of others) listener.call(server2, req, socket, head);
+>       return;
+>     }
+>     const swallow = () => {
+>     };
+>     socket.on("error", swallow);
+>     relayUpgrade(req, socket, head).catch((error2) => {
+>       captureException2(error2);
+>       console.error(`[tunnel-host] live connection failed ${error2 instanceof Error ? error2.name : typeof error2}`);
+>       socket.destroy();
+>     });
+>   });
+> }
+> 
+1158998a1159371
+>   installTunnelHostUpgrade(server);
