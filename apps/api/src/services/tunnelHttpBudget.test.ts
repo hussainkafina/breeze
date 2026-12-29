@@ -52,8 +52,12 @@ describe('tunnel http rate budgets', () => {
 
 type Granted = Extract<TunnelSlotResult, { ok: true }>;
 
+/** Takes n slots, on `k`'s tunnel up to its cap and on further tunnels above it. */
 async function fill(n: number, k = keys): Promise<Granted[]> {
-  const slots = await Promise.all(Array.from({ length: n }, () => acquireTunnelHttpSlot(k)));
+  const slots = await Promise.all(Array.from({ length: n }, (_, i) => {
+    const extra = Math.floor(i / TUNNEL_HTTP_CONCURRENCY_LIMITS.tunnel);
+    return acquireTunnelHttpSlot(extra === 0 ? k : { ...k, tunnelId: `${k.tunnelId}-${extra}` });
+  }));
   for (const s of slots) expect(s.ok).toBe(true);
   return slots as Granted[];
 }
@@ -66,12 +70,12 @@ const flush = async () => {
 describe('tunnel http concurrency budgets', () => {
   it('caps in-flight requests per tunnel and frees the slot on release (idempotently)', async () => {
     const slots = await fill(TUNNEL_HTTP_CONCURRENCY_LIMITS.tunnel);
-    expect(__tunnelHttpBudgetStateForTests().inFlight).toEqual({ 'tunnel:t1': 12, 'user:u1': 12, 'agent:a1': 12 });
+    expect(__tunnelHttpBudgetStateForTests().inFlight).toEqual({ 'tunnel:t1': 6, 'user:u1': 6, 'agent:a1': 6 });
     slots[0]!.release();
     slots[0]!.release();
-    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(11);
+    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(5);
     expect((await acquireTunnelHttpSlot(keys)).ok).toBe(true);
-    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(12);
+    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(6);
   });
 
   it('refuses at once (no queueing) when the user or the agent ceiling is the one that is full', async () => {
@@ -118,11 +122,11 @@ describe('tunnel http concurrency queue (a full tunnel waits for a slot instead 
     expect(granted.ok).toBe(true);
     // The freed slot went to the waiter: every scope is still at the cap, nothing queued.
     expect(__tunnelHttpBudgetStateForTests()).toEqual({
-      inFlight: { 'tunnel:t1': 12, 'user:u1': 12, 'agent:a1': 12 },
+      inFlight: { 'tunnel:t1': 6, 'user:u1': 6, 'agent:a1': 6 },
       queued: {},
     });
     (granted as Granted).release();
-    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(11);
+    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(5);
   });
 
   it('admits waiters in arrival order', async () => {
@@ -157,7 +161,7 @@ describe('tunnel http concurrency queue (a full tunnel waits for a slot instead 
     await vi.advanceTimersByTimeAsync(1);
     expect(settled).toEqual({ ok: false, scope: 'tunnel', reason: 'timeout' });
     expect(__tunnelHttpBudgetStateForTests().queued).toEqual({});
-    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(12);
+    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(6);
   });
 
   it('a waiter whose client disconnects leaves the queue, and the freed slot goes to the next waiter', async () => {
@@ -171,7 +175,7 @@ describe('tunnel http concurrency queue (a full tunnel waits for a slot instead 
     expect(__tunnelHttpBudgetStateForTests().queued).toEqual({ 'tunnel:t1': 1 });
     slots[0]!.release();
     expect((await next).ok).toBe(true);
-    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(12);
+    expect(__tunnelHttpBudgetStateForTests().inFlight['tunnel:t1']).toBe(6);
   });
 
   it('an already-aborted request is refused without taking a slot or a queue place', async () => {
@@ -214,7 +218,7 @@ describe('tunnel http concurrency queue (a full tunnel waits for a slot instead 
     await flush();
     expect(second).toBeUndefined();
     expect(__tunnelHttpBudgetStateForTests()).toEqual({
-      inFlight: { 'tunnel:t1': 12, 'user:u1': 12, 'agent:a1': 12 },
+      inFlight: { 'tunnel:t1': 6, 'user:u1': 6, 'agent:a1': 6 },
       queued: { 'tunnel:t1': 1 },
     });
   });

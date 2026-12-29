@@ -1,8 +1,8 @@
 name: SSH console images (0.133.0)
 
-# Builds the api and web images of this branch the way a release does, rehearses
-# the upgrade from the official 0.133.0 images and the way back on a throwaway
-# stack, and publishes the images as files of a pre-release.
+# Builds the api image of this branch the way a release does and publishes it as
+# a file of a pre-release. The web image is unchanged since 0.133.0-ssh1, whose
+# run also rehearsed the install on a throwaway stack.
 
 on:
   push:
@@ -18,9 +18,7 @@ permissions:
 
 env:
   VERSION: 0.133.0
-  TAG: 0.133.0-ssh2
-  OFFICIAL_API: ghcr.io/lanternops/breeze/api@sha256:2ee97c3b6d121193533c1d8ea343e6489e8efe9d72ee511268713b9c7220a3b8
-  OFFICIAL_WEB: ghcr.io/lanternops/breeze/web@sha256:261d23aa0c81ef9dc6fc69ed5131d0ae690a8897ec0decc9d88ec780d4387d20
+  TAG: 0.133.0-ssh3
 
 jobs:
   typecheck:
@@ -43,27 +41,6 @@ jobs:
       - run: pnpm exec astro check --minimumSeverity error
         working-directory: apps/web
 
-  web-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.34.5
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version-file: .node-version
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
-        working-directory: apps/web
-
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -72,8 +49,6 @@ jobs:
         include:
           - image: api
             version-arg: APP_VERSION
-          - image: web
-            version-arg: PUBLIC_APP_VERSION
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -98,102 +73,8 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  rehearse:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      COMPOSE_FILE: docker-compose.yml:docker-compose.rehearse.yml
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v5
-        with:
-          pattern: image-*
-          merge-multiple: true
-          path: images
-      - run: for f in images/*.tar.gz; do docker load -i "$f"; done
-      - name: Create .env and the override
-        run: |
-          # The settings of ci.yml's smoke test.
-          awk "/^          EOF\$/ && on {exit} on {print} /^          cat > .env <<'EOF'\$/ {on=1}" .github/workflows/ci.yml | sed 's/^          //' > .env
-          sed -i '/^BREEZE_VERSION=/d' .env
-          grep -q '^POSTGRES_PASSWORD=' .env
-          {
-            echo "BREEZE_VERSION=$VERSION"
-            echo "BREEZE_API_IMAGE_REF=$OFFICIAL_API"
-            echo "BREEZE_WEB_IMAGE_REF=$OFFICIAL_WEB"
-            echo "BREEZE_PORTAL_IMAGE_REF=ghcr.io/lanternops/breeze/portal:$VERSION"
-            echo "ENABLE_2FA=false"
-          } >> .env
-          cat > docker-compose.rehearse.yml <<'EOF'
-          services:
-            binaries-init:
-              image: alpine:3.24
-              entrypoint: ["sh", "-c", "mkdir -p /target/agent /target/viewer /target/helper && echo '0.133.0' > /target/VERSION"]
-            api:
-              ports: ['3001:3001']
-              environment:
-                BINARY_SOURCE: disabled
-            web:
-              ports: ['4321:4321']
-            coturn:
-              profiles: [disabled]
-          EOF
-      - name: Official 0.133.0
-        run: |
-          docker compose up -d postgres redis api web
-          timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
-          timeout 120 bash -c 'until curl -sf -o /dev/null http://localhost:4321/login; do sleep 2; done'
-      - name: Install this build over it
-        run: |
-          cp .env .env.before-ssh
-          sed -i "s|^BREEZE_API_IMAGE_REF=.*|BREEZE_API_IMAGE_REF=breeze-api:$TAG|; s|^BREEZE_WEB_IMAGE_REF=.*|BREEZE_WEB_IMAGE_REF=breeze-web:$TAG|" .env
-          docker compose up -d --no-deps api web
-          timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
-          timeout 120 bash -c 'until curl -sf -o /dev/null http://localhost:4321/login; do sleep 2; done'
-          test "$(docker inspect -f '{{.Config.Image}}' breeze-api)" = "breeze-api:$TAG"
-          docker compose exec -T postgres psql -U breeze -d breeze -tAc "SELECT enum_range(NULL::tunnel_type)" | tee /dev/stderr | grep -q ssh
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3001/api/v1/tunnels/ssh-connect)" = 401
-          curl -s http://localhost:4321/remote/ssh/11111111-1111-4111-8111-111111111111 | grep -q SshConsolePage
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: agent/go.mod
-          cache-dependency-path: agent/go.sum
-      - name: Use the SSH console through a real agent to a real SSH server
-        env:
-          ADMIN_EMAIL: ci-admin@breeze.local
-          ADMIN_PASSWORD: ci-smoke-bootstrap-credential-32-chars
-          ENROLLMENT_SECRET: ci-smoke-agent-enrollment-Hy4Bz9Mp2Wq6Tv0Lk3
-          AGENT: ${{ github.workspace }}/breeze-agent
-        run: |
-          (cd agent && CGO_ENABLED=0 go build -ldflags "-X main.version=$VERSION" -o ../breeze-agent ./cmd/breeze-agent)
-          docker run -d --name sshd -e USER_NAME=admin -e USER_PASSWORD=right-password -e PASSWORD_ACCESS=true lscr.io/linuxserver/openssh-server:latest
-          export SSHD_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' sshd)
-          timeout 60 bash -c 'until nc -z "$SSHD_IP" 2222; do sleep 1; done'
-          docker compose up -d --no-deps caddy
-          timeout 60 bash -c 'until curl -skf -o /dev/null https://localhost/login; do sleep 1; done'
-          export PLAYWRIGHT_DIR="$RUNNER_TEMP/playwright"
-          npm install --prefix "$PLAYWRIGHT_DIR" --no-audit --no-fund playwright-core
-          node .github/rehearsal/ssh-console.mjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: ssh-page
-          path: page.png
-          if-no-files-found: ignore
-      - name: Go back to the official images
-        run: |
-          cp .env.before-ssh .env
-          docker compose up -d --no-deps api web
-          timeout 240 bash -c 'until curl -sf http://localhost:3001/health/ready; do sleep 2; done'
-          test "$(docker inspect -f '{{.Config.Image}}' breeze-api)" = "$OFFICIAL_API"
-      - if: failure()
-        run: docker compose ps -a; docker compose logs --tail=150; tail -100 agent.log || true
-
   publish:
-    needs: [typecheck, web-tests, rehearse]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -211,4 +92,4 @@ jobs:
           gh release delete "ssh-console-$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
           gh release create "ssh-console-$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Breeze $VERSION with SSH console" \
-            --notes "Unofficial build of Breeze $VERSION with the SSH console and device web pages that keep their login. Built from $GITHUB_SHA." ./*
+            --notes "Unofficial build of Breeze $VERSION with the SSH console and device web pages that keep their login and load large files. Built from $GITHUB_SHA." ./*

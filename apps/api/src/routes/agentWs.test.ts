@@ -5691,6 +5691,28 @@ describe('worker-role runtime assertions (wave 3.5b #4084)', () => {
   });
 });
 
+describe('Network Proxy answers above the general result cap', () => {
+  const agent = { deviceId: 'device-proxy', orgId: 'org-1', partnerId: 'partner-1' };
+  const answer = (commandId: string, stdout: string) =>
+    ({ data: JSON.stringify({ type: 'command_result', commandId, status: 'completed', exitCode: 0, stdout, result: { status: 200 } }) }) as any;
+
+  it('hands a 6 MB device file to the waiting request', async () => {
+    const { handlers, ws } = await connectedAgent('agent-proxy', agent);
+    const id = 'http-req-0b6f0c7e-3d2a-4f5b-9e1c-8a7d6c5b4a39-1c7a1d8f-4e3b-4a6c-8f2d-9b8e7d6c5b4a';
+    const waiting = sendCommandToAgentAwaitResult('agent-proxy', { id, type: 'http_request', payload: {} }, 5_000);
+    const stdout = 'x'.repeat(6_000_000);
+    await handlers.onMessage(answer(id, stdout), ws as any);
+    expect((await waiting).stdout?.length).toBe(stdout.length);
+  });
+
+  it('keeps the general cap for every other command', async () => {
+    const { handlers, ws } = await connectedAgent('agent-proxy', agent);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await handlers.onMessage(answer('cmd-1', 'x'.repeat(6_000_000)), ws as any);
+    expect(ws.send.mock.calls.map(([frame]) => JSON.parse(String(frame)).type)).toContain('error');
+  });
+});
+
 // Finding #3 — established sockets must stop acting once containment changes.
 describe('Finding #3 — lifecycle recheck on sensitive operations', () => {
   let now: number;

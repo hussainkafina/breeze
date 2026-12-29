@@ -78,8 +78,7 @@ export function rewriteHostModeReferer(referer: string | undefined, opts: { tunn
 
 // Request headers that are not the device page's own: added by the browser about
 // the tunnel origin (`sec-*`), by the edge and Caddy about the operator's
-// connection, or decided here. `accept-encoding` stays between the agent and
-// the device, whose answer may have to be rewritten.
+// connection, or decided here.
 const WITHHELD_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   'cookie', 'origin', 'referer', 'accept-encoding',
   'forwarded', 'via', 'x-real-ip', 'x-client-ip', 'true-client-ip', 'cdn-loop', 'x-request-id',
@@ -111,6 +110,10 @@ export function buildHostModeUpstreamHeaders(
   for (const [name, value] of Object.entries(reqHeaders)) {
     if (!isWithheldRequestHeader(name.toLowerCase())) headers[name] = [value];
   }
+  // Without this the agent asks for gzip itself and unpacks the answer, so a
+  // device's scripts cross its uplink several times larger. gzip only: it is
+  // what the route can unpack again to rewrite a page.
+  if (!reqHeaders['range'] && /\bgzip\b/i.test(reqHeaders['accept-encoding'] ?? '')) headers['accept-encoding'] = ['gzip'];
   const cookies = stripProxyCookies(reqHeaders['cookie'] ?? '');
   if (cookies) headers['cookie'] = [cookies];
   if (reqHeaders['origin'] === opts.tunnelOrigin) headers['origin'] = [new URL(opts.targetOrigin).origin];

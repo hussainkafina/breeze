@@ -123,6 +123,7 @@ import {
 import { getActiveTrustKeyset } from '../services/manifestSigning';
 import { ERROR_CODES, nextAgentUpdateAttempt } from '@breeze/shared';
 import { resolvePendingAgentCommand } from '../services/agentCommandAwait';
+import { isTunnelHttpCommandId, TUNNEL_HTTP_RESULT_MAX_CHARS } from '../services/tunnelHttpCommandId';
 import {
   reconcileSoftwareInstallResult,
 } from '../services/softwareDeploymentResult';
@@ -773,6 +774,13 @@ function recordOrphanedResultExpectation(agentId: string, command: AgentCommand)
 const commandResultSchema = baseCommandResultSchema.extend({
   type: z.literal('command_result'),
   commandId: z.string().max(MAX_AGENT_COMMAND_ID_LENGTH),
+});
+
+// A Network Proxy answer carries a device file in `stdout`. The agent repeats it
+// in `result`, which nothing reads.
+export const tunnelHttpResultSchema = commandResultSchema.extend({
+  stdout: z.string().max(TUNNEL_HTTP_RESULT_MAX_CHARS).optional(),
+  result: z.unknown().transform(() => undefined),
 });
 
 type AgentCommandResult = z.infer<typeof commandResultSchema>;
@@ -4859,7 +4867,9 @@ function buildAgentWsHandlers(agentId: string, preValidatedAgent: AgentDbContext
           return;
         }
 
-        const parsed = agentMessageSchema.safeParse(message);
+        const parsed = message?.type === 'command_result' && isTunnelHttpCommandId(String(message.commandId))
+          ? tunnelHttpResultSchema.safeParse(message)
+          : agentMessageSchema.safeParse(message);
 
         if (!parsed.success) {
           const rejection = buildAgentMessageRejection({

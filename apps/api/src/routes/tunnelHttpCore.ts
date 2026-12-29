@@ -22,7 +22,9 @@ import { authorizeRemoteSessionContinuation } from '../services/remoteWsAuthoriz
 import { PERMISSIONS } from '../services/permissions';
 import type { TunnelCookieContext } from '../config/tunnelOrigin';
 
-export const HTTP_REQUEST_TIMEOUT_MS = 25_000;
+// The agent gives the device 20 s; the rest is for a large answer to cross the
+// customer's uplink.
+export const HTTP_REQUEST_TIMEOUT_MS = 90_000;
 export const HTTP_TUNNEL_COOKIE_TTL_SECONDS = 300;
 export const HTTP_TUNNEL_COOKIE_CLOCK_TOLERANCE_SECONDS = 0;
 // Absolute session cap, independent of the sliding cookie refresh. Enforced

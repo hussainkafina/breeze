@@ -80,7 +80,6 @@ describe('upstream request headers', () => {
         referer: `${ANCESTOR}/devices`,
         'proxy-authorization': 'Basic x',
         host: 'x.tunnel.test',
-        'accept-encoding': 'gzip, br',
         'sec-fetch-site': 'same-origin',
         'x-forwarded-for': '203.0.113.7',
         'X-Real-IP': '203.0.113.7',
@@ -97,6 +96,15 @@ describe('upstream request headers', () => {
     expect(buildHostModeUpstreamHeaders(own, { tunnelOrigin: TUNNEL_ORIGIN, targetOrigin: TARGET })).toEqual(
       Object.fromEntries(Object.entries(own).map(([name, value]) => [name, [value]])),
     );
+  });
+
+  it('asks the device for gzip when the browser takes it, but not for a range', () => {
+    const up = (h: Record<string, string>) =>
+      buildHostModeUpstreamHeaders(h, { tunnelOrigin: TUNNEL_ORIGIN, targetOrigin: TARGET })['accept-encoding'];
+    expect(up({ 'accept-encoding': 'gzip, deflate, br, zstd' })).toEqual(['gzip']);
+    expect(up({ 'accept-encoding': 'identity' })).toBeUndefined();
+    expect(up({ 'accept-encoding': 'gzip', range: 'bytes=0-1' })).toBeUndefined();
+    expect(up({})).toBeUndefined();
   });
 
   it('sends no Cookie header when only proxy cookies were present', () => {

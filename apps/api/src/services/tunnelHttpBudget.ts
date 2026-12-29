@@ -14,7 +14,10 @@ import { getRedis } from './redis';
 import { rateLimiter } from './rate-limit';
 
 export const TUNNEL_HTTP_RATE_LIMITS = { user: 1200, tunnel: 900, agent: 2400, windowSeconds: 60 } as const;
-export const TUNNEL_HTTP_CONCURRENCY_LIMITS = { user: 24, tunnel: 12, agent: 32 } as const;
+// `tunnel` is what a browser opens to one HTTP/1.1 host. A management
+// controller with a slow processor answers more than that too late, because
+// every request is a new TLS connection.
+export const TUNNEL_HTTP_CONCURRENCY_LIMITS = { user: 24, tunnel: 6, agent: 32 } as const;
 export type TunnelBudgetScope = 'user' | 'tunnel' | 'agent';
 export interface TunnelBudgetKeys { userId: string; tunnelId: string; agentId: string }
 
@@ -72,7 +75,7 @@ export async function checkTunnelHttpRate(keys: TunnelBudgetKeys): Promise<Tunne
  * its own concurrency cap and the user's and agent's remaining room stays
  * available to their other tunnels.
  */
-export const TUNNEL_HTTP_QUEUE_LIMITS = { depth: 96, maxWaitMs: 5_000 } as const;
+export const TUNNEL_HTTP_QUEUE_LIMITS = { depth: 96, maxWaitMs: 60_000 } as const;
 
 export type TunnelSlotRefusal =
   /** A user or agent ceiling is full while the tunnel has room and no waiters: refused at once. */
