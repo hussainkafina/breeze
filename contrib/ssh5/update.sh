@@ -12,6 +12,10 @@ here=$PWD
 stop() { echo "STOPPED: $1 Nothing was changed."; exit 1; }
 [ -n "${1:-}" ] || stop 'write the name of the organization after update.sh, in quotes.'
 
+for file in Dockerfile apply.mjs ssh4.diff ssh5.diff; do
+  [ -s "$file" ] || stop "$file was not downloaded. Run the whole command again."
+done
+
 cd "${BREEZE_DIR:-$HOME/breeze}"
 now="$(sed -nE 's/^BREEZE_API_IMAGE_REF=breeze-api:0\.133\.0-(ssh[345])$/\1/p' .env)"
 [ -n "$now" ] || stop 'this server does not run 0.133.0-ssh3 or -ssh4.'
