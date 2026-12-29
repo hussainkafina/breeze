@@ -1,0 +1,8 @@
+# Made by contrib/ssh4/update.sh: the remote console of servers, on port 3900.
+services:
+  api:
+    environment:
+      TUNNEL_EXTRA_PORTS: '3900'
+  caddy:
+    ports:
+      - '3900:3900'

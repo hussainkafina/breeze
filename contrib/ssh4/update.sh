@@ -15,7 +15,7 @@ stop() { echo "STOPPED: $1"; exit 1; }
 cd "${BREEZE_DIR:-$HOME/breeze}"
 image() { sed -i "s|^BREEZE_API_IMAGE_REF=breeze-api:0.133.0-ssh[34]\$|BREEZE_API_IMAGE_REF=breeze-api:0.133.0-$1|" .env; }
 grep -q '^BREEZE_API_IMAGE_REF=breeze-api:0.133.0-ssh[34]$' .env || stop 'this server does not run 0.133.0-ssh3. Nothing was changed.'
-if [ -e "$override" ] && ! cmp -s "$override" "$here/$override"; then
+if [ -e "$override" ] && ! cmp -s "$override" "$here/port-3900.yml"; then
   stop "there is a $override of your own. Nothing was changed."
 fi
 ! grep -q '^COMPOSE_FILE=' .env && [ -z "${COMPOSE_FILE:-}" ] || stop 'COMPOSE_FILE is set. Nothing was changed.'
@@ -58,7 +58,7 @@ docker compose exec -T -e "TUNNEL_SITE_ADDRESS=$both" caddy \
 cp -p .env .env.before-ssh4
 image ssh4
 address "$both"
-cp "$here/$override" "$override"
+cp "$here/port-3900.yml" "$override"
 if docker compose config -q && restart && check; then
   echo 'UPDATE OK'
 else
