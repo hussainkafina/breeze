@@ -1,0 +1,2052 @@
+128588,128589c128588,128589
+<     const kept = new Set(blockedIds(next, lane));
+<     if (blockedIds(previous, lane).some((id7) => !kept.has(id7))) return true;
+---
+>     const kept2 = new Set(blockedIds(next, lane));
+>     if (blockedIds(previous, lane).some((id7) => !kept2.has(id7))) return true;
+135196c135196
+<   let kept = "";
+---
+>   let kept2 = "";
+135198c135198
+<     const next = kept.length === 0 ? line5 : `${kept}
+---
+>     const next = kept2.length === 0 ? line5 : `${kept2}
+135201c135201
+<     kept = next;
+---
+>     kept2 = next;
+135203c135203
+<   return kept.length > 0 ? kept : full.slice(0, NARRATIVE_MARKDOWN_MAX_CHARS);
+---
+>   return kept2.length > 0 ? kept2 : full.slice(0, NARRATIVE_MARKDOWN_MAX_CHARS);
+149253,149254c149253,149254
+<     const kept = new Set(next?.[key18] ?? []);
+<     return (saved[key18] ?? []).some((entry4) => !kept.has(entry4));
+---
+>     const kept2 = new Set(next?.[key18] ?? []);
+>     return (saved[key18] ?? []).some((entry4) => !kept2.has(entry4));
+150739,150740c150739,150740
+<   const kept = text238.slice(0, end).trimEnd();
+<   return kept ? `${kept}${ELLIPSIS}` : "";
+---
+>   const kept2 = text238.slice(0, end).trimEnd();
+>   return kept2 ? `${kept2}${ELLIPSIS}` : "";
+152370,152373c152370,152373
+<   const kept = since === void 0 ? numeric32 : numeric32.filter((pt) => pt.date >= since);
+<   if (kept.length < PRINTER_THRESHOLDS.estimateMinPoints) return null;
+<   const first = kept[0];
+<   const last = kept[kept.length - 1];
+---
+>   const kept2 = since === void 0 ? numeric32 : numeric32.filter((pt) => pt.date >= since);
+>   if (kept2.length < PRINTER_THRESHOLDS.estimateMinPoints) return null;
+>   const first = kept2[0];
+>   const last = kept2[kept2.length - 1];
+164001c164001
+<         let release4;
+---
+>         let release5;
+164010c164010
+<             release4 = () => {
+---
+>             release5 = () => {
+164035c164035
+<         if (reason5 === null) return { action: "admit", release: release4, wsSlot, refund: refund2 };
+---
+>         if (reason5 === null) return { action: "admit", release: release5, wsSlot, refund: refund2 };
+204424,204426c204424,204426
+<     const kept = deviceIds.filter((id7) => !states.has(id7) || isTenantStateActive(states.get(id7) ?? null));
+<     if (kept.length === 0) throw new AutomationTenantInactiveError("no_active_target_organization");
+<     return kept;
+---
+>     const kept2 = deviceIds.filter((id7) => !states.has(id7) || isTenantStateActive(states.get(id7) ?? null));
+>     if (kept2.length === 0) throw new AutomationTenantInactiveError("no_active_target_organization");
+>     return kept2;
+206117,206118c206117,206118
+<   const kept = new Set(catalogIdsOf(desired.rules));
+<   const removedCatalogIds = catalogIdsOf(existing6.rules).filter((id7) => !kept.has(id7));
+---
+>   const kept2 = new Set(catalogIdsOf(desired.rules));
+>   const removedCatalogIds = catalogIdsOf(existing6.rules).filter((id7) => !kept2.has(id7));
+212227c212227
+<   const kept = [];
+---
+>   const kept2 = [];
+212233c212233
+<     if (ports.length > 0) kept.push({ ...entry4, ports });
+---
+>     if (ports.length > 0) kept2.push({ ...entry4, ports });
+212235c212235
+<   return kept;
+---
+>   return kept2;
+213187,213189c213187,213189
+<   const kept = candidates5.filter((row2) => row2.assignmentLevel !== "device_group" || !withoutGroupIds.has(row2.assignmentTargetId.toLowerCase()));
+<   if (kept.length === 0) return null;
+<   return sortByHierarchy([...kept])[0].featurePolicyId;
+---
+>   const kept2 = candidates5.filter((row2) => row2.assignmentLevel !== "device_group" || !withoutGroupIds.has(row2.assignmentTargetId.toLowerCase()));
+>   if (kept2.length === 0) return null;
+>   return sortByHierarchy([...kept2])[0].featurePolicyId;
+218447,218449c218447,218449
+<       const kept = byKey2.get(keyed[1]);
+<       if (kept === void 0) throw changed();
+<       result8.push(kept);
+---
+>       const kept2 = byKey2.get(keyed[1]);
+>       if (kept2 === void 0) throw changed();
+>       result8.push(kept2);
+226713c226713
+<   const kept = new Map(types.map((type) => [type, /* @__PURE__ */ new Set()]));
+---
+>   const kept2 = new Map(types.map((type) => [type, /* @__PURE__ */ new Set()]));
+226717c226717
+<       if (reaching.length === 0 || reaching.some((scope3) => !passesOver(scope3, row2, type))) kept.get(type).add(row2.configPolicyId);
+---
+>       if (reaching.length === 0 || reaching.some((scope3) => !passesOver(scope3, row2, type))) kept2.get(type).add(row2.configPolicyId);
+226722c226722
+<     passedOver.set(type, new Set(rows18.map((row2) => row2.configPolicyId).filter((id7) => !kept.get(type).has(id7))));
+---
+>     passedOver.set(type, new Set(rows18.map((row2) => row2.configPolicyId).filter((id7) => !kept2.get(type).has(id7))));
+229489c229489
+<   const release4 = row2.type === "release_containment";
+---
+>   const release5 = row2.type === "release_containment";
+229491c229491
+<   const binding = release4 ? payload2 : record2(payload2?.parameters);
+---
+>   const binding = release5 ? payload2 : record2(payload2?.parameters);
+229507c229507
+<   if (release4) {
+---
+>   if (release5) {
+229600c229600
+<   return releases.every((release4) => atFloor(release4.version)) ? null : NETWORK_ISOLATION_VERSION_FLOOR;
+---
+>   return releases.every((release5) => atFloor(release5.version)) ? null : NETWORK_ISOLATION_VERSION_FLOOR;
+229728c229728
+<   const [release4] = await reader2.select({ minOsVersion: agentVersions.minOsVersion }).from(agentVersions).where(
+---
+>   const [release5] = await reader2.select({ minOsVersion: agentVersions.minOsVersion }).from(agentVersions).where(
+229737c229737
+<   if (!release4) return null;
+---
+>   if (!release5) return null;
+229739c229739
+<   const decision = evaluateOsFloor(deviceOs2, release4.minOsVersion);
+---
+>   const decision = evaluateOsFloor(deviceOs2, release5.minOsVersion);
+234674c234674
+<   const release4 = () => {
+---
+>   const release5 = () => {
+234686c234686
+<   return safeFetchWithin(urlStr, init2, signal, release4, onHeaders);
+---
+>   return safeFetchWithin(urlStr, init2, signal, release5, onHeaders);
+234688c234688
+< async function safeFetchWithin(urlStr, init2, signal, release4, onHeaders) {
+---
+> async function safeFetchWithin(urlStr, init2, signal, release5, onHeaders) {
+234693c234693
+<     }, release4, onHeaders);
+---
+>     }, release5, onHeaders);
+234696c234696
+<     if (!started) release4();
+---
+>     if (!started) release5();
+234699c234699
+< async function safeFetchRequest(urlStr, init2, signal, onRequestStarted, release4, onHeaders) {
+---
+> async function safeFetchRequest(urlStr, init2, signal, onRequestStarted, release5, onHeaders) {
+234787c234787
+<     release: release4,
+---
+>     release: release5,
+234844c234844
+<     release: release4,
+---
+>     release: release5,
+235055c235055
+<       if (!handedOff) release4();
+---
+>       if (!handedOff) release5();
+236525,236526c236525,236526
+< function darwinMinOsRequired(assetName2, release4) {
+<   const tag2 = release4.startsWith("v") ? release4 : `v${release4}`;
+---
+> function darwinMinOsRequired(assetName2, release5) {
+>   const tag2 = release5.startsWith("v") ? release5 : `v${release5}`;
+236546,236547c236546,236547
+< function releasePredates(release4, threshold) {
+<   const actual = parseReleaseTag(release4);
+---
+> function releasePredates(release5, threshold) {
+>   const actual = parseReleaseTag(release5);
+236562c236562
+< function readMinOs(entry4, assetName2, release4, required4) {
+---
+> function readMinOs(entry4, assetName2, release5, required4) {
+236564,236565c236564,236565
+<     if (required4 && darwinMinOsRequired(assetName2, release4)) {
+<       throw new ReleaseManifestMinOsMissingError(assetName2, release4);
+---
+>     if (required4 && darwinMinOsRequired(assetName2, release5)) {
+>       throw new ReleaseManifestMinOsMissingError(assetName2, release5);
+236576c236576
+< function readMacosPublisher(entry4, assetName2, required4, release4) {
+---
+> function readMacosPublisher(entry4, assetName2, required4, release5) {
+236581c236581
+<     if (releasePredates(release4, FIRST_RELEASE_WITH_MACOS_PUBLISHER)) {
+---
+>     if (releasePredates(release5, FIRST_RELEASE_WITH_MACOS_PUBLISHER)) {
+236583,236584c236583,236584
+<         message: `The signed release manifest for ${release4} predates the macOS publisher identity for ${assetName2} (first recorded in ${FIRST_RELEASE_WITH_MACOS_PUBLISHER}), so the package cannot be served. Set BINARY_VERSION to ${FIRST_RELEASE_WITH_MACOS_PUBLISHER} or later.`,
+<         release: release4,
+---
+>         message: `The signed release manifest for ${release5} predates the macOS publisher identity for ${assetName2} (first recorded in ${FIRST_RELEASE_WITH_MACOS_PUBLISHER}), so the package cannot be served. Set BINARY_VERSION to ${FIRST_RELEASE_WITH_MACOS_PUBLISHER} or later.`,
+>         release: release5,
+236999c236999
+<   const release4 = manifest.release;
+---
+>   const release5 = manifest.release;
+237003c237003
+<     return { release: release4, repository, sourceCommit, releaseKind: "full" };
+---
+>     return { release: release5, repository, sourceCommit, releaseKind: "full" };
+237007c237007
+<       `Release artifact manifest for ${release4} has an unknown releaseKind ${JSON.stringify(kind)}`
+---
+>       `Release artifact manifest for ${release5} has an unknown releaseKind ${JSON.stringify(kind)}`
+237011c237011
+<   if (typeof binariesRelease !== "string" || !STABLE_RELEASE_TAG.test(binariesRelease) || binariesRelease === release4) {
+---
+>   if (typeof binariesRelease !== "string" || !STABLE_RELEASE_TAG.test(binariesRelease) || binariesRelease === release5) {
+237013c237013
+<       `Server-only release manifest for ${release4} has an invalid binariesRelease ${JSON.stringify(binariesRelease)}`
+---
+>       `Server-only release manifest for ${release5} has an invalid binariesRelease ${JSON.stringify(binariesRelease)}`
+237018c237018
+<       `Server-only release manifest for ${release4} has an invalid binariesSourceCommit ${JSON.stringify(binariesSourceCommit)}`
+---
+>       `Server-only release manifest for ${release5} has an invalid binariesSourceCommit ${JSON.stringify(binariesSourceCommit)}`
+237022c237022
+<     release: release4,
+---
+>     release: release5,
+237228c237228
+<       constructor(assetName2, release4) {
+---
+>       constructor(assetName2, release5) {
+237230c237230
+<           `The signed release manifest for ${release4} records no minOs for ${assetName2}; every darwin asset since ${FIRST_RELEASE_WITH_MIN_OS} must carry one (agent/platform-floors.json), so it is not registered.`
+---
+>           `The signed release manifest for ${release5} records no minOs for ${assetName2}; every darwin asset since ${FIRST_RELEASE_WITH_MIN_OS} must carry one (agent/platform-floors.json), so it is not registered.`
+241914,241915c241914,241915
+<   const kept = /* @__PURE__ */ new Set();
+<   if (deviceIds.length === 0) return kept;
+---
+>   const kept2 = /* @__PURE__ */ new Set();
+>   if (deviceIds.length === 0) return kept2;
+241920c241920
+<       if (keeper?.expired && (!listedIds2 || listedIds2.has(keeper.id))) kept.add(keeper.id);
+---
+>       if (keeper?.expired && (!listedIds2 || listedIds2.has(keeper.id))) kept2.add(keeper.id);
+241925c241925
+<     return kept;
+---
+>     return kept2;
+241935c241935
+<   return kept;
+---
+>   return kept2;
+242529c242529
+<     const kept = selected.filter((c) => {
+---
+>     const kept2 = selected.filter((c) => {
+242534c242534
+<       `[BackupGC] identity ${identity5.label}: ${selected.length - kept.length} candidate(s) fenced by an org erasure during this sweep \u2014 kept, not deleted`
+---
+>       `[BackupGC] identity ${identity5.label}: ${selected.length - kept2.length} candidate(s) fenced by an org erasure during this sweep \u2014 kept, not deleted`
+242536c242536
+<     return kept;
+---
+>     return kept2;
+248908c248908
+<   const kept = rules.filter(
+---
+>   const kept2 = rules.filter(
+248911,248912c248911,248912
+<   if (kept.length === rules.length) return rules;
+<   return kept.length > 0 ? kept : void 0;
+---
+>   if (kept2.length === rules.length) return rules;
+>   return kept2.length > 0 ? kept2 : void 0;
+252926c252926
+< function resumePointAfter(resume, kept) {
+---
+> function resumePointAfter(resume, kept2) {
+252928c252928
+<     const o = resume.offset + kept;
+---
+>     const o = resume.offset + kept2;
+252932,252933c252932,252933
+<   const at3 = kept > 0 ? resume.keys[kept - 1] : resume.after;
+<   if (kept > resume.keys.length) return { kind: "unreachable" };
+---
+>   const at3 = kept2 > 0 ? resume.keys[kept2 - 1] : resume.after;
+>   if (kept2 > resume.keys.length) return { kind: "unreachable" };
+261860,261861c261860,261861
+<   const kept = (truncated2 ? cutText(text238, room) : text238).trimEnd();
+<   return { text: kept ? `${kept}${suffix}` : marker, truncated: truncated2 };
+---
+>   const kept2 = (truncated2 ? cutText(text238, room) : text238).trimEnd();
+>   return { text: kept2 ? `${kept2}${suffix}` : marker, truncated: truncated2 };
+261880,261881c261880,261881
+<         const kept = text238 ? { alt: text238 } : {};
+<         return { tagName: "img", attribs: kept };
+---
+>         const kept2 = text238 ? { alt: text238 } : {};
+>         return { tagName: "img", attribs: kept2 };
+279097c279097
+<   const release4 = releaseType ? ISOLATION_RELEASE_JOURNAL_TYPES[releaseType] : void 0;
+---
+>   const release5 = releaseType ? ISOLATION_RELEASE_JOURNAL_TYPES[releaseType] : void 0;
+279107,279108c279107,279108
+<       if (release4 === "dead_man") return { ...base15, type: "agent_self_released" };
+<       return { ...base15, type: "agent_released_locally", kind: release4 === "local_code" ? "local_code" : "local_forced" };
+---
+>       if (release5 === "dead_man") return { ...base15, type: "agent_self_released" };
+>       return { ...base15, type: "agent_released_locally", kind: release5 === "local_code" ? "local_code" : "local_forced" };
+279114c279114
+<       return { ...base15, type: "agent_released_locally", kind: release4 === "local_code" ? "local_code" : "local_forced" };
+---
+>       return { ...base15, type: "agent_released_locally", kind: release5 === "local_code" ? "local_code" : "local_forced" };
+279216c279216
+< async function finalize(args, release4) {
+---
+> async function finalize(args, release5) {
+279233,279234c279233,279234
+<   const binding = bindingSchema.safeParse(release4 ? payload2 : payload2?.parameters);
+<   if (!release4 && payload2?.actionType !== "network_isolation" || !binding.success) {
+---
+>   const binding = bindingSchema.safeParse(release5 ? payload2 : payload2?.parameters);
+>   if (!release5 && payload2?.actionType !== "network_isolation" || !binding.success) {
+279271c279271
+<       if (row2.deviceId !== resolvedDeviceId || (release4 ? row2.releaseCommandId : row2.commandId) !== commandId) {
+---
+>       if (row2.deviceId !== resolvedDeviceId || (release5 ? row2.releaseCommandId : row2.commandId) !== commandId) {
+279558c279558
+<       const kept = (warnings ?? []).slice(0, warnKeep);
+---
+>       const kept2 = (warnings ?? []).slice(0, warnKeep);
+279560c279560
+<         kept.push(
+---
+>         kept2.push(
+279564c279564
+<       out2.warnings = kept;
+---
+>       out2.warnings = kept2;
+283807c283807
+<   const kept = entries4.slice(0, MAX_DETAIL_IDS);
+---
+>   const kept2 = entries4.slice(0, MAX_DETAIL_IDS);
+283812,283814c283812,283814
+<       ineligiblePatchIds: kept.map(([id7]) => id7),
+<       reasons: Object.fromEntries(kept),
+<       ...entries4.length > kept.length || reasons3.size > entries4.length ? { truncated: true } : {}
+---
+>       ineligiblePatchIds: kept2.map(([id7]) => id7),
+>       reasons: Object.fromEntries(kept2),
+>       ...entries4.length > kept2.length || reasons3.size > entries4.length ? { truncated: true } : {}
+287672c287672
+<   const kept = [];
+---
+>   const kept2 = [];
+287678c287678
+<         kept.push({ handle: handle4, reason: reason5 });
+---
+>         kept2.push({ handle: handle4, reason: reason5 });
+287682c287682
+<   return { fromRunId, seed: seed2, dropped: kept };
+---
+>   return { fromRunId, seed: seed2, dropped: kept2 };
+287854c287854
+<   const kept = [];
+---
+>   const kept2 = [];
+287861c287861
+<     else kept.push(c);
+---
+>     else kept2.push(c);
+287866,287868c287866,287868
+<   kept.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+<   for (const c of kept.slice(ANALYSIS_CHAIN_HANDLE_CAP)) dropped.push({ handle: c.id, reason: "over_cap" });
+<   return { handles: kept.slice(0, ANALYSIS_CHAIN_HANDLE_CAP).map((c) => c.id), dropped };
+---
+>   kept2.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+>   for (const c of kept2.slice(ANALYSIS_CHAIN_HANDLE_CAP)) dropped.push({ handle: c.id, reason: "over_cap" });
+>   return { handles: kept2.slice(0, ANALYSIS_CHAIN_HANDLE_CAP).map((c) => c.id), dropped };
+292586c292586
+< function releaseWhenSettled(res, release4) {
+---
+> function releaseWhenSettled(res, release5) {
+292591c292591
+<     release4();
+---
+>     release5();
+296141c296141
+<   const kept = {};
+---
+>   const kept2 = {};
+296144c296144
+<     if (entry4.profileKey === readinessProfileKey(facts, surface)) kept[surface] = entry4;
+---
+>     if (entry4.profileKey === readinessProfileKey(facts, surface)) kept2[surface] = entry4;
+296147c296147
+<   return { kept, dropped };
+---
+>   return { kept: kept2, dropped };
+300437,300440c300437,300440
+<   const kept = rows18.length - (hasSentinel ? 1 : 0);
+<   if (kept >= original) return compacted;
+<   const counts2 = { showing: kept, ...compacted.count === original ? { count: kept } : {} };
+<   const next = resumePointAfter(resume, kept);
+---
+>   const kept2 = rows18.length - (hasSentinel ? 1 : 0);
+>   if (kept2 >= original) return compacted;
+>   const counts2 = { showing: kept2, ...compacted.count === original ? { count: kept2 } : {} };
+>   const next = resumePointAfter(resume, kept2);
+304365,304366c304365,304366
+<   const kept = text238.slice(0, cut2).trimEnd();
+<   return kept.length === 0 ? "" : `${kept}\u2026`;
+---
+>   const kept2 = text238.slice(0, cut2).trimEnd();
+>   return kept2.length === 0 ? "" : `${kept2}\u2026`;
+317892,317893c317892,317893
+<     const kept = ranges.length > 0 ? matches3.filter((p) => !p.version || !ranges.some((r) => isVersionInRange(p.version, r))) : matches3;
+<     if (kept.length > 0) out2.set(f.dvId, kept.map((p) => p.patchId));
+---
+>     const kept2 = ranges.length > 0 ? matches3.filter((p) => !p.version || !ranges.some((r) => isVersionInRange(p.version, r))) : matches3;
+>     if (kept2.length > 0) out2.set(f.dvId, kept2.map((p) => p.patchId));
+320648,320649c320648,320649
+<   const kept = Object.fromEntries(Object.entries(device).filter(([key18]) => !BULK_KEYS.has(key18)));
+<   return withoutPresigned(kept);
+---
+>   const kept2 = Object.fromEntries(Object.entries(device).filter(([key18]) => !BULK_KEYS.has(key18)));
+>   return withoutPresigned(kept2);
+322262c322262
+<   const kept = [];
+---
+>   const kept2 = [];
+322265c322265
+<   while (kept.length < limit5 + 1 && !exhausted && batches < BACKUP_HEALTH_MAX_BATCHES) {
+---
+>   while (kept2.length < limit5 + 1 && !exhausted && batches < BACKUP_HEALTH_MAX_BATCHES) {
+322279,322280c322279,322280
+<       kept.push(row2);
+<       if (kept.length >= limit5 + 1) break;
+---
+>       kept2.push(row2);
+>       if (kept2.length >= limit5 + 1) break;
+322283,322284c322283,322284
+<   const hasMore = kept.length > limit5;
+<   const rows18 = kept.slice(0, limit5);
+---
+>   const hasMore = kept2.length > limit5;
+>   const rows18 = kept2.slice(0, limit5);
+354537,354538c354537,354538
+<     const kept = existing6.filter((id7) => outside.has(id7));
+<     if ((dedupedIds === null || dedupedIds.length === 0) && kept.length > 0) {
+---
+>     const kept2 = existing6.filter((id7) => outside.has(id7));
+>     if ((dedupedIds === null || dedupedIds.length === 0) && kept2.length > 0) {
+354544c354544
+<     const target2 = /* @__PURE__ */ new Set([...dedupedIds ?? [], ...kept]);
+---
+>     const target2 = /* @__PURE__ */ new Set([...dedupedIds ?? [], ...kept2]);
+359857c359857
+<   const kept = items.slice(0, max13 - 1);
+---
+>   const kept2 = items.slice(0, max13 - 1);
+359859c359859
+<   return [...kept, {
+---
+>   return [...kept2, {
+360487c360487
+<   const kept = items.slice(0, max13 - 1);
+---
+>   const kept2 = items.slice(0, max13 - 1);
+360489c360489
+<   return [...kept, {
+---
+>   return [...kept2, {
+369465c369465
+<         const kept = working2 ? formatPaymentMethod(working2) : null;
+---
+>         const kept2 = working2 ? formatPaymentMethod(working2) : null;
+369478,369479c369478,369479
+<           processingText: kept ? `Your automatic payments continue with your ${paymentMethodInSentence(kept)}.` : "Automatic payments aren't set up yet. Nothing will be charged automatically until you set them up again.",
+<           links: [{ label: kept ? "Change payment method" : "Set up automatic payments", url: buildBillingLinkUrl("enroll", again.token) }]
+---
+>           processingText: kept2 ? `Your automatic payments continue with your ${paymentMethodInSentence(kept2)}.` : "Automatic payments aren't set up yet. Nothing will be charged automatically until you set them up again.",
+>           links: [{ label: kept2 ? "Change payment method" : "Set up automatic payments", url: buildBillingLinkUrl("enroll", again.token) }]
+406240c406240
+<       const kept = [];
+---
+>       const kept2 = [];
+406245c406245
+<           kept.push(violation);
+---
+>           kept2.push(violation);
+406249c406249
+<         if (result8.ok) kept.push(violation);
+---
+>         if (result8.ok) kept2.push(violation);
+406252c406252
+<       return { violations: kept, notApplicable };
+---
+>       return { violations: kept2, notApplicable };
+426358,426359c426358,426359
+<       const kept = physicalGenerationNumber(previous.epoch);
+<       const epoch2 = kept > highest ? previous.epoch : `gen:${highest + 1}`;
+---
+>       const kept2 = physicalGenerationNumber(previous.epoch);
+>       const epoch2 = kept2 > highest ? previous.epoch : `gen:${highest + 1}`;
+506823c506823
+<   const kept = [];
+---
+>   const kept2 = [];
+506836c506836
+<       kept.push(userId);
+---
+>       kept2.push(userId);
+506848c506848
+<     approvers: kept,
+---
+>     approvers: kept2,
+525018c525018
+<     const kept = requested.filter((id7) => verdict2.eligible.has(id7));
+---
+>     const kept2 = requested.filter((id7) => verdict2.eligible.has(id7));
+525032c525032
+<     if (kept.length === 0) {
+---
+>     if (kept2.length === 0) {
+525037c525037
+<     survivors.push({ record: record9, patchIds: kept });
+---
+>     survivors.push({ record: record9, patchIds: kept2 });
+529272c529272
+<   const kept = [];
+---
+>   const kept2 = [];
+529283c529283
+<     kept.push({ label: row2.label, detail: row2.detail, sortOrder: kept.length });
+---
+>     kept2.push({ label: row2.label, detail: row2.detail, sortOrder: kept2.length });
+529285c529285
+<   if (kept.length === 0) {
+---
+>   if (kept2.length === 0) {
+529293c529293
+<   if (kept.length > MAX_TEMPLATE_ITEMS) {
+---
+>   if (kept2.length > MAX_TEMPLATE_ITEMS) {
+529295c529295
+<       `A template holds at most ${MAX_TEMPLATE_ITEMS} steps; this ticket has ${kept.length} distinct steps`,
+---
+>       `A template holds at most ${MAX_TEMPLATE_ITEMS} steps; this ticket has ${kept2.length} distinct steps`,
+529298c529298
+<       { max: MAX_TEMPLATE_ITEMS, received: kept.length }
+---
+>       { max: MAX_TEMPLATE_ITEMS, received: kept2.length }
+529307c529307
+<       items: kept
+---
+>       items: kept2
+532264,532265c532264,532265
+<   const kept = [];
+<   for (let round5 = 0; round5 < perDeviceCap && kept.length < RCA_LOG_EVIDENCE_OVERALL_CAP; round5++) {
+---
+>   const kept2 = [];
+>   for (let round5 = 0; round5 < perDeviceCap && kept2.length < RCA_LOG_EVIDENCE_OVERALL_CAP; round5++) {
+532267c532267
+<       if (kept.length >= RCA_LOG_EVIDENCE_OVERALL_CAP) break;
+---
+>       if (kept2.length >= RCA_LOG_EVIDENCE_OVERALL_CAP) break;
+532269c532269
+<       if (row2) kept.push(row2);
+---
+>       if (row2) kept2.push(row2);
+532272c532272
+<   return kept.sort(byTimeDesc);
+---
+>   return kept2.sort(byTimeDesc);
+555374,555375c555374,555375
+<     const kept = ownIdOf(t2);
+<     if (kept !== null) return { ...t2, id: kept };
+---
+>     const kept2 = ownIdOf(t2);
+>     if (kept2 !== null) return { ...t2, id: kept2 };
+565019c565019
+<   const release4 = opts.releaseLease === true || patch.status !== void 0 && TERMINAL7.has(patch.status);
+---
+>   const release5 = opts.releaseLease === true || patch.status !== void 0 && TERMINAL7.has(patch.status);
+565022c565022
+<       const fenced2 = await fencedRunUpdate(runId, token3, patch, release4 ? "release" : "renew");
+---
+>       const fenced2 = await fencedRunUpdate(runId, token3, patch, release5 ? "release" : "renew");
+570111,570112c570111,570112
+< async function releaseAndNotify(intentId, release4 = releaseApprovedIntent) {
+<   await release4(intentId);
+---
+> async function releaseAndNotify(intentId, release5 = releaseApprovedIntent) {
+>   await release5(intentId);
+570555,570556c570555,570556
+<   const release4 = await revalidateWispUnattendedRelease(intent, consent, killRow);
+<   if (!release4.ok) return withdraw(release4.reason);
+---
+>   const release5 = await revalidateWispUnattendedRelease(intent, consent, killRow);
+>   if (!release5.ok) return withdraw(release5.reason);
+601990,601991c601990,601991
+<   const kept = lines.slice(0, maxLines);
+<   let last = kept[maxLines - 1];
+---
+>   const kept2 = lines.slice(0, maxLines);
+>   let last = kept2[maxLines - 1];
+601993,601994c601993,601994
+<   kept[maxLines - 1] = `${last.trimEnd()}...`;
+<   return kept;
+---
+>   kept2[maxLines - 1] = `${last.trimEnd()}...`;
+>   return kept2;
+608585c608585
+<   const release4 = await acquireSlot();
+---
+>   const release5 = await acquireSlot();
+608589c608589
+<     release4();
+---
+>     release5();
+608593c608593
+<   let release4 = null;
+---
+>   let release5 = null;
+608598c608598
+<       if (closed || release4 || !isLargePngDecode(data2)) return;
+---
+>       if (closed || release5 || !isLargePngDecode(data2)) return;
+608601c608601
+<         else release4 = r;
+---
+>         else release5 = r;
+608607,608608c608607,608608
+<       const r = release4;
+<       release4 = null;
+---
+>       const r = release5;
+>       release5 = null;
+608969c608969
+<   const release4 = await acquireInFlight(inFlightKey2);
+---
+>   const release5 = await acquireInFlight(inFlightKey2);
+609045c609045
+<     await release4();
+---
+>     await release5();
+621204c621204
+<   const kept = signals.filter((s) => {
+---
+>   const kept2 = signals.filter((s) => {
+621208c621208
+<   return mergeSignals(kept, settings.mergeGapMinutes);
+---
+>   return mergeSignals(kept2, settings.mergeGapMinutes);
+623184c623184
+<   const release4 = () => runOutsideDbContext(() => releaseMessageIdempotency(actorId, input2.messageId));
+---
+>   const release5 = () => runOutsideDbContext(() => releaseMessageIdempotency(actorId, input2.messageId));
+623189c623189
+<     await release4();
+---
+>     await release5();
+623195c623195
+<     await release4();
+---
+>     await release5();
+634667c634667
+<       const kept = [];
+---
+>       const kept2 = [];
+634672c634672
+<         else kept.push(networkId);
+---
+>         else kept2.push(networkId);
+634737c634737
+<       if (kept.length > 0) {
+---
+>       if (kept2.length > 0) {
+634740c634740
+<        WHERE id = ANY (${uuidArray8(kept)})`);
+---
+>        WHERE id = ANY (${uuidArray8(kept2)})`);
+634742c634742
+<       const notes3 = assignmentsChanged > 0 ? [`learned_networks: ${folds.length} merged into identical survivor networks, ${kept.length} left unassigned because their gateways matched more than one survivor network or only some of them`] : [];
+---
+>       const notes3 = assignmentsChanged > 0 ? [`learned_networks: ${folds.length} merged into identical survivor networks, ${kept2.length} left unassigned because their gateways matched more than one survivor network or only some of them`] : [];
+654395,654396c654395,654396
+<   const kept = /* @__PURE__ */ new Set([...exposure.names, ...exposure.extraToolNames]);
+<   const missing4 = requiredToolsFor(surface, run5).filter((name) => !kept.has(name) && (!offered || offered.has(name)));
+---
+>   const kept2 = /* @__PURE__ */ new Set([...exposure.names, ...exposure.extraToolNames]);
+>   const missing4 = requiredToolsFor(surface, run5).filter((name) => !kept2.has(name) && (!offered || offered.has(name)));
+654486,654487c654486,654487
+<   const kept = /* @__PURE__ */ new Set([...exposure.names, ...exposure.extraToolNames]);
+<   return allowedTools2 ? allowedTools2.filter((name) => kept.has(bareToolName4(name))) : [...exposure.names, ...exposure.extraToolNames].map((name) => `mcp__breeze__${name}`);
+---
+>   const kept2 = /* @__PURE__ */ new Set([...exposure.names, ...exposure.extraToolNames]);
+>   return allowedTools2 ? allowedTools2.filter((name) => kept2.has(bareToolName4(name))) : [...exposure.names, ...exposure.extraToolNames].map((name) => `mcp__breeze__${name}`);
+656712c656712
+<   const release4 = () => {
+---
+>   const release5 = () => {
+656727c656727
+<       release4();
+---
+>       release5();
+656730c656730
+<     if (device === null) return { skip: true, release: release4 };
+---
+>     if (device === null) return { skip: true, release: release5 };
+656732c656732
+<       release4();
+---
+>       release5();
+656735c656735
+<     return { skip: true, release: release4 };
+---
+>     return { skip: true, release: release5 };
+656739c656739
+<     release4();
+---
+>     release5();
+659178c659178
+<   const kept = [];
+---
+>   const kept2 = [];
+659191c659191
+<     kept.push(line5);
+---
+>     kept2.push(line5);
+659193c659193
+<   return kept.join("\n");
+---
+>   return kept2.join("\n");
+680096a680097,680424
+> // src/services/deviceStream.ts
+> function countDeviceStreams(agentId, kept2) {
+>   return [...deviceStreams.values()].filter((stream) => stream.agentId === agentId && stream.kept === kept2).length;
+> }
+> function receiveDeviceStreamData(id7, agentId, data2) {
+>   const stream = deviceStreams.get(id7);
+>   if (stream?.agentId !== agentId) return false;
+>   stream.receive(data2);
+>   return true;
+> }
+> function settleDeviceStreamCommand(commandId, agentId, error2) {
+>   const match = /^tun-(open|data|closed)-([0-9a-f-]{36})(?:-\d+)?$/.exec(commandId);
+>   const stream = match && deviceStreams.get(match[2]);
+>   if (!stream || stream.agentId !== agentId) return false;
+>   if (match[1] === "closed") stream.closedByDevice();
+>   else stream.answered(commandId, error2);
+>   return true;
+> }
+> var import_node_crypto241, import_node_stream10, AGENT_STREAM_LIMIT, MAX_PIECE_BYTES, ANSWER_TIMEOUT_MS, MAX_UNREAD_BYTES, CLOSE_GRACE_MS, deviceStreams, DeviceStream;
+> var init_deviceStream = __esm({
+>   "src/services/deviceStream.ts"() {
+>     "use strict";
+>     import_node_crypto241 = require("crypto");
+>     import_node_stream10 = require("stream");
+>     AGENT_STREAM_LIMIT = 5;
+>     MAX_PIECE_BYTES = 64 * 1024;
+>     ANSWER_TIMEOUT_MS = 15e3;
+>     MAX_UNREAD_BYTES = 32 * 1024 * 1024;
+>     CLOSE_GRACE_MS = 500;
+>     deviceStreams = /* @__PURE__ */ new Map();
+>     DeviceStream = class extends import_node_stream10.Duplex {
+>       /** `kept`: one of the connections services/deviceHttp.ts keeps open, not a live one. */
+>       constructor(target2, kept2 = false) {
+>         super({ allowHalfOpen: false });
+>         this.target = target2;
+>         this.kept = kept2;
+>         deviceStreams.set(this.id, this);
+>       }
+>       target;
+>       kept;
+>       id = (0, import_node_crypto241.randomUUID)();
+>       sequence = 0;
+>       closeTimer;
+>       waiting = null;
+>       get agentId() {
+>         return this.target.agentId;
+>       }
+>       _construct(callback) {
+>         queueMicrotask(() => {
+>           const { targetHost, targetPort, allowlistRules } = this.target;
+>           this.command(`tun-open-${this.id}`, "tunnel_open", { targetHost, targetPort, tunnelType: "proxy", allowlistRules }, callback);
+>         });
+>       }
+>       _read() {
+>       }
+>       _writev(chunks2, callback) {
+>         const all = Buffer.concat(chunks2.map(({ chunk: chunk9 }) => chunk9));
+>         const sendFrom = (offset2) => {
+>           if (offset2 >= all.length) {
+>             callback();
+>             return;
+>           }
+>           const data2 = all.subarray(offset2, offset2 + MAX_PIECE_BYTES).toString("base64");
+>           this.command(`tun-data-${this.id}-${++this.sequence}`, "tunnel_data", { data: data2 }, (error2) => {
+>             if (error2) callback(error2);
+>             else sendFrom(offset2 + MAX_PIECE_BYTES);
+>           });
+>         };
+>         sendFrom(0);
+>       }
+>       _destroy(error2, callback) {
+>         deviceStreams.delete(this.id);
+>         clearTimeout(this.closeTimer);
+>         const { waiting } = this;
+>         this.waiting = null;
+>         clearTimeout(waiting?.timer);
+>         this.target.sendToAgent(this.agentId, {
+>           id: `tun-close-${this.id}`,
+>           type: "tunnel_close",
+>           payload: { tunnelId: this.id }
+>         });
+>         callback(error2);
+>       }
+>       receive(data2) {
+>         if (this.destroyed || this.readableEnded) return;
+>         this.push(Buffer.from(data2));
+>         if (this.readableLength > MAX_UNREAD_BYTES) this.destroy(new Error("the browser does not keep up"));
+>       }
+>       answered(commandId, error2) {
+>         if (this.waiting?.commandId !== commandId) return;
+>         this.waiting.settle(error2 === void 0 ? void 0 : new Error(error2));
+>       }
+>       closedByDevice() {
+>         this.emit("closing");
+>         this.closeTimer = setTimeout(() => this.push(null), CLOSE_GRACE_MS);
+>       }
+>       command(commandId, type, payload2, done) {
+>         const settle4 = (error2) => {
+>           clearTimeout(this.waiting?.timer);
+>           this.waiting = null;
+>           done(error2);
+>         };
+>         this.waiting = {
+>           commandId,
+>           settle: settle4,
+>           timer: setTimeout(() => settle4(new Error("the agent did not answer")), ANSWER_TIMEOUT_MS)
+>         };
+>         const sent = this.target.sendToAgent(this.agentId, { id: commandId, type, payload: { tunnelId: this.id, ...payload2 } });
+>         if (!sent) settle4(new Error("the agent is not connected"));
+>       }
+>     };
+>   }
+> });
+> 
+> // src/services/deviceHttp.ts
+> function keepsConnectionsOpen(orgId2, raw = process.env.TUNNEL_KEEP_OPEN_ORGS) {
+>   return (raw ?? "").split(",").some((entry4) => entry4.trim().toLowerCase() === orgId2.toLowerCase());
+> }
+> function release4(key18) {
+>   const entry4 = kept.get(key18);
+>   if (!entry4) return;
+>   kept.delete(key18);
+>   clearTimeout(entry4.timer);
+>   const { target: target2, served: served2, unsuitable } = entry4.connections;
+>   entry4.connections.end();
+>   console.log(`[device-http] tunnel=${target2.tunnelId} port=${target2.targetPort} requests=${served2.requests} connections=${served2.connections} slowest_connect_ms=${served2.slowestConnectMs} given_up=${unsuitable}`);
+>   shareAgent(target2.agentId);
+> }
+> function shareAgent(agentId, liveToCome = 0) {
+>   const pages = [...kept.values()].map((entry4) => entry4.connections).filter((c) => c.target.agentId === agentId && !c.unsuitable);
+>   if (pages.length === 0) return 0;
+>   const room = MAX_KEPT_PER_AGENT - countDeviceStreams(agentId, false) - liveToCome;
+>   const part2 = Math.floor(Math.max(0, room) / pages.length);
+>   for (const page8 of pages) page8.allow(part2);
+>   return part2;
+> }
+> function makeRoomForLiveConnection(agentId) {
+>   shareAgent(agentId, 1);
+> }
+> function closeKeptConnections(tunnelId) {
+>   for (const [key18, { connections }] of kept) if (connections.target.tunnelId === tunnelId) release4(key18);
+> }
+> function connectionsFor(target2) {
+>   const key18 = [target2.tunnelId, target2.agentId, target2.targetHost, target2.targetPort, target2.skipTlsVerify].join("|");
+>   let entry4 = kept.get(key18);
+>   if (entry4) clearTimeout(entry4.timer);
+>   else entry4 = { connections: new KeptConnections(target2), timer: void 0 };
+>   kept.set(key18, entry4);
+>   const expire = () => {
+>     if (entry4.connections.cancels.size > 0) entry4.timer = setTimeout(expire, IDLE_MS);
+>     else release4(key18);
+>   };
+>   entry4.timer = setTimeout(expire, IDLE_MS * 2);
+>   if (entry4.connections.unsuitable) return null;
+>   return shareAgent(target2.agentId) > 0 ? entry4.connections : null;
+> }
+> function collectHeaders(raw) {
+>   const headers = {};
+>   for (let i2 = 0; i2 < raw.length; i2 += 2) (headers[canonicalName(raw[i2])] ??= []).push(raw[i2 + 1]);
+>   return headers;
+> }
+> function requestOverKeptConnection(target2, request2, timeoutMs) {
+>   const connections = connectionsFor(target2);
+>   if (!connections) return Promise.resolve(null);
+>   return new Promise((resolve14) => {
+>     let socket;
+>     let settled4 = false;
+>     const settle4 = (outcome3) => {
+>       if (settled4) return;
+>       settled4 = true;
+>       clearTimeout(timer17);
+>       connections.cancels.delete(cancel3);
+>       resolve14(outcome3);
+>     };
+>     const repeatable = request2.method === "GET" || request2.method === "HEAD";
+>     const failed4 = (error2) => {
+>       if (connections.closed) {
+>         settle4({ ok: false, reason: "closed" });
+>         return;
+>       }
+>       const secured = socket !== void 0 && connections.secured.has(socket);
+>       if (!secured || repeatable) {
+>         if (!req.reusedSocket && !AGENT_BUSY.test(error2.message)) connections.giveUp();
+>         settle4(null);
+>       } else {
+>         settle4({ ok: false, reason: "failed" });
+>       }
+>     };
+>     const headers = {};
+>     for (const [name, values] of Object.entries(request2.headers)) {
+>       if (!["content-length", "host"].includes(name.toLowerCase())) headers[canonicalName(name)] = values.length === 1 ? values[0] : values;
+>     }
+>     if (request2.body.length > 0 || !repeatable) headers["Content-Length"] = String(request2.body.length);
+>     let req;
+>     const cancel3 = (reason5) => {
+>       settle4({ ok: false, reason: reason5 });
+>       req.destroy();
+>     };
+>     const timer17 = setTimeout(() => cancel3("timeout"), timeoutMs);
+>     try {
+>       req = import_node_https.default.request({
+>         agent: connections,
+>         host: target2.targetHost,
+>         port: target2.targetPort,
+>         method: request2.method,
+>         path: request2.path,
+>         headers
+>       });
+>     } catch {
+>       settle4(null);
+>       return;
+>     }
+>     connections.cancels.add(cancel3);
+>     req.on("socket", (assigned) => {
+>       socket = assigned;
+>     });
+>     req.on("error", failed4);
+>     req.on("response", (res) => {
+>       const chunks2 = [];
+>       let size = 0;
+>       connections.served.requests += 1;
+>       const finish6 = (truncated2) => settle4({
+>         ok: true,
+>         response: {
+>           status: res.statusCode ?? 0,
+>           headers: collectHeaders(res.rawHeaders),
+>           bodyB64: Buffer.concat(chunks2).subarray(0, MAX_BODY_BYTES2).toString("base64"),
+>           truncated: truncated2
+>         }
+>       });
+>       if (!req.shouldKeepAlive && ++connections.closingAnswers >= MAX_CLOSING_ANSWERS) connections.giveUp();
+>       res.on("data", (chunk9) => {
+>         chunks2.push(chunk9);
+>         size += chunk9.length;
+>         if (size > MAX_BODY_BYTES2) {
+>           finish6(true);
+>           req.destroy();
+>         }
+>       });
+>       res.on("end", () => finish6(false));
+>       res.on("error", failed4);
+>     });
+>     req.end(request2.body);
+>   });
+> }
+> var import_node_https, import_node_net14, import_node_tls, MAX_KEPT_PER_AGENT, IDLE_MS, MAX_BODY_BYTES2, AGENT_BUSY, MAX_CLOSING_ANSWERS, KeptConnections, kept, canonicalName;
+> var init_deviceHttp = __esm({
+>   "src/services/deviceHttp.ts"() {
+>     "use strict";
+>     import_node_https = __toESM(require("https"), 1);
+>     import_node_net14 = require("net");
+>     import_node_tls = require("tls");
+>     init_deviceStream();
+>     MAX_KEPT_PER_AGENT = AGENT_STREAM_LIMIT - 1;
+>     IDLE_MS = 6e4;
+>     MAX_BODY_BYTES2 = 16 * 1024 * 1024;
+>     AGENT_BUSY = /tunnel limit|did not answer|not connected/;
+>     MAX_CLOSING_ANSWERS = 2;
+>     KeptConnections = class extends import_node_https.default.Agent {
+>       constructor(target2) {
+>         super({ keepAlive: true, maxSockets: 1, timeout: IDLE_MS });
+>         this.target = target2;
+>       }
+>       target;
+>       closingAnswers = 0;
+>       /** Set once this device is better served by `http_request`. */
+>       unsuitable = false;
+>       limit = 1;
+>       closed = false;
+>       cancels = /* @__PURE__ */ new Set();
+>       secured = /* @__PURE__ */ new WeakSet();
+>       /** For the log line at the end: whether this helped the device. */
+>       served = { requests: 0, connections: 0, slowestConnectMs: 0 };
+>       open = /* @__PURE__ */ new Set();
+>       /** Also ends what is over the limit once its request is done. The default sets the idle timeout, by the device's own hint. */
+>       keepSocketAlive(socket) {
+>         return !this.closed && this.open.size <= this.limit && !socket.destroyed && Boolean(super.keepSocketAlive(socket));
+>       }
+>       createConnection() {
+>         const { target: target2 } = this;
+>         const wire = new DeviceStream(target2, true);
+>         const secure = (0, import_node_tls.connect)({
+>           socket: wire,
+>           host: target2.targetHost,
+>           ...(0, import_node_net14.isIP)(target2.targetHost) ? {} : { servername: target2.targetHost },
+>           rejectUnauthorized: !target2.skipTlsVerify
+>         });
+>         this.open.add(secure);
+>         const started = Date.now();
+>         secure.once("secureConnect", () => {
+>           this.secured.add(secure);
+>           this.served.connections += 1;
+>           this.served.slowestConnectMs = Math.max(this.served.slowestConnectMs, Date.now() - started);
+>         });
+>         wire.on("error", (error2) => secure.destroy(error2));
+>         wire.on("closing", () => {
+>           if (this.idle().includes(secure)) secure.destroy();
+>         });
+>         secure.on("close", () => {
+>           this.open.delete(secure);
+>           wire.destroy();
+>         });
+>         return secure;
+>       }
+>       idle() {
+>         return Object.values(this.freeSockets).flatMap((sockets) => sockets ?? []);
+>       }
+>       allow(count61) {
+>         this.limit = count61;
+>         this.maxSockets = Math.max(1, count61);
+>         for (const socket of this.idle().slice(0, Math.max(0, this.open.size - count61))) socket.destroy();
+>       }
+>       giveUp() {
+>         this.unsuitable = true;
+>         this.allow(0);
+>       }
+>       end() {
+>         this.closed = true;
+>         for (const cancel3 of [...this.cancels]) cancel3("closed");
+>         for (const socket of this.open) socket.destroy();
+>         this.destroy();
+>       }
+>     };
+>     kept = /* @__PURE__ */ new Map();
+>     canonicalName = (name) => name.toLowerCase().replace(/(^|-)[a-z]/g, (letter) => letter.toUpperCase());
+>   }
+> });
+> 
+680151c680479
+<   const family3 = (0, import_node_net14.isIP)(text238);
+---
+>   const family3 = (0, import_node_net15.isIP)(text238);
+680163c680491
+<   const family3 = (0, import_node_net14.isIP)(base15);
+---
+>   const family3 = (0, import_node_net15.isIP)(base15);
+680210c680538
+<   const family3 = (0, import_node_net14.isIP)(host2);
+---
+>   const family3 = (0, import_node_net15.isIP)(host2);
+680219c680547
+< var import_node_net14, IPV4_MAPPED_PREFIX, BLOCKED_NETWORKS;
+---
+> var import_node_net15, IPV4_MAPPED_PREFIX, BLOCKED_NETWORKS;
+680223c680551
+<     import_node_net14 = require("net");
+---
+>     import_node_net15 = require("net");
+680350c680678
+< async function dispatchTunnelHttpRequest(tunnelId, session3, request2) {
+---
+> async function dispatchTunnelHttpRequest(tunnelId, session3, request2, options = {}) {
+680355a680684,680698
+>   if (options.mayKeepConnection && tunnelScheme(session3) === "https" && keepsConnectionsOpen(session3.orgId) && allowlistRules.some((rule2) => tunnelDestinationMatches(rule2, session3.targetHost, session3.targetPort))) {
+>     const outcome3 = await requestOverKeptConnection({
+>       tunnelId,
+>       agentId: session3.agentId,
+>       targetHost: session3.targetHost,
+>       targetPort: session3.targetPort,
+>       skipTlsVerify: session3.skipTlsVerify,
+>       allowlistRules,
+>       sendToAgent: sendCommandToAgent
+>     }, { ...request2, body: Buffer.from(request2.bodyB64, "base64") }, HTTP_REQUEST_TIMEOUT_MS);
+>     if (outcome3?.ok) return { ok: true, upstream: outcome3.response };
+>     if (outcome3?.reason === "closed") return { ok: false, status: 502, message: "Tunnel closed", reason: "tunnel_closed" };
+>     if (outcome3?.reason === "timeout") return { ok: false, status: 504, message: "Upstream timeout", reason: "timeout" };
+>     if (outcome3) return { ok: false, status: 502, message: "Bridge agent error", reason: "agent_error" };
+>   }
+680437a680781
+>     init_deviceHttp();
+680636,680637c680980,680981
+<   const kept = cookie.attributes.filter((a) => !PATH_MODE_OWNED_COOKIE_ATTRIBUTES.has(a.name)).map((a) => a.raw);
+<   return [`${DEVICE_COOKIE_PREFIX}${cookie.name}=${cookie.value}`, ...kept, `Path=${basePath}`, "SameSite=None", "Secure"].join("; ");
+---
+>   const kept2 = cookie.attributes.filter((a) => !PATH_MODE_OWNED_COOKIE_ATTRIBUTES.has(a.name)).map((a) => a.raw);
+>   return [`${DEVICE_COOKIE_PREFIX}${cookie.name}=${cookie.value}`, ...kept2, `Path=${basePath}`, "SameSite=None", "Secure"].join("; ");
+680649,680650c680993,680994
+<   const kept = (value ?? "").split(",").map((directive) => directive.trim()).filter((directive) => directive && !/^(public|private|s-maxage\s*=.*)$/i.test(directive));
+<   return ["private", ...kept].join(", ");
+---
+>   const kept2 = (value ?? "").split(",").map((directive) => directive.trim()).filter((directive) => directive && !/^(public|private|s-maxage\s*=.*)$/i.test(directive));
+>   return ["private", ...kept2].join(", ");
+681113,681114c681457,681458
+<       const connectionId = (0, import_node_crypto241.randomUUID)();
+<       const leaseToken = (0, import_node_crypto241.randomUUID)();
+---
+>       const connectionId = (0, import_node_crypto242.randomUUID)();
+>       const leaseToken = (0, import_node_crypto242.randomUUID)();
+681322c681666
+< var import_node_crypto241, REMOTE_WS_SHARED_LEASE_TTL_MS, REMOTE_WS_SHARED_LEASE_RENEW_EVERY_MS, REMOTE_WS_FORWARDING_SAFETY_MARGIN_MS, REMOTE_WS_SHARED_LEASE_MAX_ROUND_TRIP_MS, REMOTE_WS_SHARED_LEASE_SCRIPTS, remoteWsProcessInstanceId, sharedLeaseManager, sharedLeaseRedis;
+---
+> var import_node_crypto242, REMOTE_WS_SHARED_LEASE_TTL_MS, REMOTE_WS_SHARED_LEASE_RENEW_EVERY_MS, REMOTE_WS_FORWARDING_SAFETY_MARGIN_MS, REMOTE_WS_SHARED_LEASE_MAX_ROUND_TRIP_MS, REMOTE_WS_SHARED_LEASE_SCRIPTS, remoteWsProcessInstanceId, sharedLeaseManager, sharedLeaseRedis;
+681326c681670
+<     import_node_crypto241 = require("crypto");
+---
+>     import_node_crypto242 = require("crypto");
+681409c681753
+<     remoteWsProcessInstanceId = (0, import_node_crypto241.randomUUID)();
+---
+>     remoteWsProcessInstanceId = (0, import_node_crypto242.randomUUID)();
+681897c682241
+<     randomUUID: import_node_crypto242.randomUUID
+---
+>     randomUUID: import_node_crypto243.randomUUID
+681953c682297
+< var import_node_crypto242, import_drizzle_orm1410, STALLED_STOP_PENDING_ESCALATION_MS, REPORTED_STALLED_PRUNE_AGE_MS, StalledStopPendingFinalizationError, PersistedFinalizationIntentParseError, productionService, recoveryInterval, orphanScanCursor, __desktopSessionOrphanRecoveryTestOnly;
+---
+> var import_node_crypto243, import_drizzle_orm1410, STALLED_STOP_PENDING_ESCALATION_MS, REPORTED_STALLED_PRUNE_AGE_MS, StalledStopPendingFinalizationError, PersistedFinalizationIntentParseError, productionService, recoveryInterval, orphanScanCursor, __desktopSessionOrphanRecoveryTestOnly;
+681957c682301
+<     import_node_crypto242 = require("crypto");
+---
+>     import_node_crypto243 = require("crypto");
+682013c682357
+<     payloadSha256: (0, import_node_crypto243.createHash)("sha256").update(canonicalPayload).digest("hex")
+---
+>     payloadSha256: (0, import_node_crypto244.createHash)("sha256").update(canonicalPayload).digest("hex")
+682070c682414
+<   return (0, import_node_crypto243.createHash)("sha256").update(finalizationId).digest("hex").slice(0, 16);
+---
+>   return (0, import_node_crypto244.createHash)("sha256").update(finalizationId).digest("hex").slice(0, 16);
+682217c682561
+< var import_node_crypto243, import_drizzle_orm1411, import_zod372, connectionIdentitySchema, FINALIZATION_END_REASON, desktopSessionFinalizationInputSchema;
+---
+> var import_node_crypto244, import_drizzle_orm1411, import_zod372, connectionIdentitySchema, FINALIZATION_END_REASON, desktopSessionFinalizationInputSchema;
+682221c682565
+<     import_node_crypto243 = require("crypto");
+---
+>     import_node_crypto244 = require("crypto");
+683653c683997
+<     fingerprint: `SHA256:${(0, import_node_crypto244.createHash)("sha256").update(blob).digest("base64").replace(/=+$/, "")}`
+---
+>     fingerprint: `SHA256:${(0, import_node_crypto245.createHash)("sha256").update(blob).digest("base64").replace(/=+$/, "")}`
+683662c684006
+< var import_node_crypto244, import_node_stream10, import_ssh2, SSH_FIRST_BYTE_TIMEOUT_MS, SSH_LOGIN_TIMEOUT_MS, SSH_KEEPALIVE_MS, SSH_INPUT_IDLE_MS, LEGACY_ALGORITHMS, SshConsole;
+---
+> var import_node_crypto245, import_node_stream11, import_ssh2, SSH_FIRST_BYTE_TIMEOUT_MS, SSH_LOGIN_TIMEOUT_MS, SSH_KEEPALIVE_MS, SSH_INPUT_IDLE_MS, LEGACY_ALGORITHMS, SshConsole;
+683666,683667c684010,684011
+<     import_node_crypto244 = require("crypto");
+<     import_node_stream10 = require("stream");
+---
+>     import_node_crypto245 = require("crypto");
+>     import_node_stream11 = require("stream");
+683682c684026
+<         this.socket = new import_node_stream10.Duplex({
+---
+>         this.socket = new import_node_stream11.Duplex({
+683837c684181
+< var import_drizzle_orm1414, import_zod374, MAX_PIECE_BYTES, MAX_WAITING_BYTES, PIECE_ANSWER_TIMEOUT_MS, terminalSize, browserMessageSchema, TunnelSsh;
+---
+> var import_drizzle_orm1414, import_zod374, MAX_PIECE_BYTES2, MAX_WAITING_BYTES, PIECE_ANSWER_TIMEOUT_MS, terminalSize, browserMessageSchema, TunnelSsh;
+683849c684193
+<     MAX_PIECE_BYTES = 64 * 1024;
+---
+>     MAX_PIECE_BYTES2 = 64 * 1024;
+683920,683921c684264,684265
+<         const piece = all.subarray(0, MAX_PIECE_BYTES);
+<         const rest = all.subarray(MAX_PIECE_BYTES);
+---
+>         const piece = all.subarray(0, MAX_PIECE_BYTES2);
+>         const rest = all.subarray(MAX_PIECE_BYTES2);
+686607c686951
+<     finalizationId: (0, import_node_crypto245.randomUUID)(),
+---
+>     finalizationId: (0, import_node_crypto246.randomUUID)(),
+688056c688400
+< var import_node_crypto245, import_hono17, import_zod377, import_drizzle_orm1424, desktopInputEvent, desktopMessageSchema, DESKTOP_INPUT_TOKENS_PER_SEC, DESKTOP_INPUT_BUCKET_CAPACITY, activeDesktopSessions, desktopFrameCallbacks, PING_INTERVAL_MS3, PONG_TIMEOUT_MS3, STREAM_START_MARGIN_MS, DESKTOP_CLEANUP_RETRY_MS, USER_WS_RATE_LIMIT3, USER_WS_RATE_WINDOW_SECONDS3, desktopConnectExchangeSchema, desktopSessionIdParamSchema;
+---
+> var import_node_crypto246, import_hono17, import_zod377, import_drizzle_orm1424, desktopInputEvent, desktopMessageSchema, DESKTOP_INPUT_TOKENS_PER_SEC, DESKTOP_INPUT_BUCKET_CAPACITY, activeDesktopSessions, desktopFrameCallbacks, PING_INTERVAL_MS3, PONG_TIMEOUT_MS3, STREAM_START_MARGIN_MS, DESKTOP_CLEANUP_RETRY_MS, USER_WS_RATE_LIMIT3, USER_WS_RATE_WINDOW_SECONDS3, desktopConnectExchangeSchema, desktopSessionIdParamSchema;
+688060c688404
+<     import_node_crypto245 = require("crypto");
+---
+>     import_node_crypto246 = require("crypto");
+688519c688863
+<   return (0, import_node_crypto246.createHash)("sha256").update(raw, "utf8").digest("hex");
+---
+>   return (0, import_node_crypto247.createHash)("sha256").update(raw, "utf8").digest("hex");
+688815c689159
+< var import_node_crypto246, import_drizzle_orm1426, import_zod379, SNAPSHOT_ATTESTATION_FORMAT, SNAPSHOT_ATTESTATION_MAX_BYTES, SNAPSHOT_ID_PATTERN, PLAIN_ASCII_PATTERN, SHA256_PATTERN, snapshotIdSchema, statementObjectSchema, statementShapeSchema, ROLE_ORDER, defaultRecordDeps, GUARD_REFUSAL_CODES;
+---
+> var import_node_crypto247, import_drizzle_orm1426, import_zod379, SNAPSHOT_ATTESTATION_FORMAT, SNAPSHOT_ATTESTATION_MAX_BYTES, SNAPSHOT_ID_PATTERN, PLAIN_ASCII_PATTERN, SHA256_PATTERN, snapshotIdSchema, statementObjectSchema, statementShapeSchema, ROLE_ORDER, defaultRecordDeps, GUARD_REFUSAL_CODES;
+688819c689163
+<     import_node_crypto246 = require("crypto");
+---
+>     import_node_crypto247 = require("crypto");
+689097c689441
+<     const digest9 = (0, import_node_crypto247.createHash)("sha256").update(bytes2).digest("hex");
+---
+>     const digest9 = (0, import_node_crypto248.createHash)("sha256").update(bytes2).digest("hex");
+689127c689471
+< var import_node_crypto247, import_drizzle_orm1427, ATTESTED_SIDECAR_MAX_BYTES, MAX_VERIFY_ATTEMPTS, EXPENSIVE_CHARGE, RETRY_BASE_MS2, RETRY_MAX_DELAY_MS, systemContext4, defaultVerifyDeps;
+---
+> var import_node_crypto248, import_drizzle_orm1427, ATTESTED_SIDECAR_MAX_BYTES, MAX_VERIFY_ATTEMPTS, EXPENSIVE_CHARGE, RETRY_BASE_MS2, RETRY_MAX_DELAY_MS, systemContext4, defaultVerifyDeps;
+689131c689475
+<     import_node_crypto247 = require("crypto");
+---
+>     import_node_crypto248 = require("crypto");
+692291c692635
+<             id: (0, import_node_crypto248.randomUUID)(),
+---
+>             id: (0, import_node_crypto249.randomUUID)(),
+692519c692863
+< var import_node_crypto248, import_bullmq48, import_drizzle_orm1432, getBackupQueue2, enqueueBackupDispatch2, enqueueBackupResults2, db28, runWithSystemDbAccess26, BACKUP_QUEUE2, SCHEDULE_LOOKBACK_MINUTES, BACKUP_REPEATABLE_META, EmptyBackupPathsError, BACKUP_CAPABILITY_WAIT_POLL_MS, BACKUP_CAPABILITY_WAIT_MAX_MS, TransientWriteSessionError, INCREMENTAL_BASE_JOB_STATUSES, SeedGateChanged, backupWorkerInstance, __testOnly10;
+---
+> var import_node_crypto249, import_bullmq48, import_drizzle_orm1432, getBackupQueue2, enqueueBackupDispatch2, enqueueBackupResults2, db28, runWithSystemDbAccess26, BACKUP_QUEUE2, SCHEDULE_LOOKBACK_MINUTES, BACKUP_REPEATABLE_META, EmptyBackupPathsError, BACKUP_CAPABILITY_WAIT_POLL_MS, BACKUP_CAPABILITY_WAIT_MAX_MS, TransientWriteSessionError, INCREMENTAL_BASE_JOB_STATUSES, SeedGateChanged, backupWorkerInstance, __testOnly10;
+692523c692867
+<     import_node_crypto248 = require("crypto");
+---
+>     import_node_crypto249 = require("crypto");
+694215c694559
+<   const h = (0, import_node_crypto249.createHash)("sha256").update([transitionId, kind, ruleId].join("\0")).digest("hex");
+---
+>   const h = (0, import_node_crypto250.createHash)("sha256").update([transitionId, kind, ruleId].join("\0")).digest("hex");
+694261c694605
+<       leaseToken: (0, import_node_crypto249.randomUUID)(),
+---
+>       leaseToken: (0, import_node_crypto250.randomUUID)(),
+694328c694672
+< var import_node_crypto249, import_drizzle_orm1437;
+---
+> var import_node_crypto250, import_drizzle_orm1437;
+694332c694676
+<     import_node_crypto249 = require("crypto");
+---
+>     import_node_crypto250 = require("crypto");
+694898c695242
+<   return (0, import_node_crypto250.createHash)("sha256").update(parts2.join("\0")).digest("hex");
+---
+>   return (0, import_node_crypto251.createHash)("sha256").update(parts2.join("\0")).digest("hex");
+694962c695306
+<   const sweepId = data2.sweepId || (0, import_node_crypto250.randomUUID)();
+---
+>   const sweepId = data2.sweepId || (0, import_node_crypto251.randomUUID)();
+695380c695724
+< var import_bullmq51, import_node_crypto250, import_drizzle_orm1440, db31, runWithSystemDbAccess29, runSystemDbAccessOutsideAmbientContext, OFFLINE_QUEUE, ON_DEMAND_OFFLINE_DEDUPE_WINDOW_MS, offlineQueue, DEFAULT_UNINSTALL_INTENT_DECOMMISSION_HOURS, DEFAULT_UNINSTALL_INTENT_REAP_INTERVAL_MS, MIN_OFFLINE_THRESHOLD_MINUTES, UUID_PATTERN16, reportSkippedDeviceRow, offlineWorker;
+---
+> var import_bullmq51, import_node_crypto251, import_drizzle_orm1440, db31, runWithSystemDbAccess29, runSystemDbAccessOutsideAmbientContext, OFFLINE_QUEUE, ON_DEMAND_OFFLINE_DEDUPE_WINDOW_MS, offlineQueue, DEFAULT_UNINSTALL_INTENT_DECOMMISSION_HOURS, DEFAULT_UNINSTALL_INTENT_REAP_INTERVAL_MS, MIN_OFFLINE_THRESHOLD_MINUTES, UUID_PATTERN16, reportSkippedDeviceRow, offlineWorker;
+695385c695729
+<     import_node_crypto250 = require("crypto");
+---
+>     import_node_crypto251 = require("crypto");
+695508c695852
+<   const parsed8 = (0, import_node_net15.isIP)(withoutZone);
+---
+>   const parsed8 = (0, import_node_net16.isIP)(withoutZone);
+695516c695860
+<   const inferred = (0, import_node_net15.isIP)(ipAddress2);
+---
+>   const inferred = (0, import_node_net16.isIP)(ipAddress2);
+695808c696152
+< var import_node_net15, import_drizzle_orm1441, DEVICE_IP_HISTORY_ACTIVE_ROW_LIMIT, IP_HISTORY_LAST_SEEN_REFRESH_MS, IP_HISTORY_MAX_NEW_ROWS_PER_DEVICE_PER_DAY, NEW_ROW_QUOTA_PREFIX, IP_HISTORY_MAX_REPORT_AGE_MS, ASSIGNMENT_TYPES;
+---
+> var import_node_net16, import_drizzle_orm1441, DEVICE_IP_HISTORY_ACTIVE_ROW_LIMIT, IP_HISTORY_LAST_SEEN_REFRESH_MS, IP_HISTORY_MAX_NEW_ROWS_PER_DEVICE_PER_DAY, NEW_ROW_QUOTA_PREFIX, IP_HISTORY_MAX_REPORT_AGE_MS, ASSIGNMENT_TYPES;
+695812c696156
+<     import_node_net15 = require("net");
+---
+>     import_node_net16 = require("net");
+696810c697154
+<   const release4 = () => {
+---
+>   const release5 = () => {
+696821c697165
+<       release4();
+---
+>       release5();
+696826c697170
+<       release4();
+---
+>       release5();
+696832c697176
+<       release4();
+---
+>       release5();
+697805,697806c698149,698150
+<     const kept = redactKeepingImage(commandType, path15, stdout);
+<     if (kept !== null) return kept;
+---
+>     const kept2 = redactKeepingImage(commandType, path15, stdout);
+>     if (kept2 !== null) return kept2;
+697833,697835c698177,698179
+<   const kept = redacted.slice(0, head.length) + image + redacted.slice(head.length);
+<   if (imageFieldValue(kept, path15) !== image) return dropImage("redaction changed the result structure");
+<   return kept;
+---
+>   const kept2 = redacted.slice(0, head.length) + image + redacted.slice(head.length);
+>   if (imageFieldValue(kept2, path15) !== image) return dropImage("redaction changed the result structure");
+>   return kept2;
+698397,698502d698740
+< // src/services/deviceStream.ts
+< function receiveDeviceStreamData(id7, agentId, data2) {
+<   const stream = deviceStreams.get(id7);
+<   if (stream?.agentId !== agentId) return false;
+<   stream.receive(data2);
+<   return true;
+< }
+< function settleDeviceStreamCommand(commandId, agentId, error2) {
+<   const match = /^tun-(open|data|closed)-([0-9a-f-]{36})(?:-\d+)?$/.exec(commandId);
+<   const stream = match && deviceStreams.get(match[2]);
+<   if (!stream || stream.agentId !== agentId) return false;
+<   if (match[1] === "closed") stream.closedByDevice();
+<   else stream.answered(commandId, error2);
+<   return true;
+< }
+< var import_node_crypto251, import_node_stream11, MAX_PIECE_BYTES2, ANSWER_TIMEOUT_MS, MAX_UNREAD_BYTES, CLOSE_GRACE_MS, deviceStreams, DeviceStream;
+< var init_deviceStream = __esm({
+<   "src/services/deviceStream.ts"() {
+<     "use strict";
+<     import_node_crypto251 = require("crypto");
+<     import_node_stream11 = require("stream");
+<     MAX_PIECE_BYTES2 = 64 * 1024;
+<     ANSWER_TIMEOUT_MS = 15e3;
+<     MAX_UNREAD_BYTES = 32 * 1024 * 1024;
+<     CLOSE_GRACE_MS = 500;
+<     deviceStreams = /* @__PURE__ */ new Map();
+<     DeviceStream = class extends import_node_stream11.Duplex {
+<       constructor(target2) {
+<         super({ allowHalfOpen: false });
+<         this.target = target2;
+<         deviceStreams.set(this.id, this);
+<       }
+<       target;
+<       id = (0, import_node_crypto251.randomUUID)();
+<       sequence = 0;
+<       closeTimer;
+<       waiting = null;
+<       get agentId() {
+<         return this.target.agentId;
+<       }
+<       _construct(callback) {
+<         queueMicrotask(() => {
+<           const { targetHost, targetPort, allowlistRules } = this.target;
+<           this.command(`tun-open-${this.id}`, "tunnel_open", { targetHost, targetPort, tunnelType: "proxy", allowlistRules }, callback);
+<         });
+<       }
+<       _read() {
+<       }
+<       _writev(chunks2, callback) {
+<         const all = Buffer.concat(chunks2.map(({ chunk: chunk9 }) => chunk9));
+<         const sendFrom = (offset2) => {
+<           if (offset2 >= all.length) {
+<             callback();
+<             return;
+<           }
+<           const data2 = all.subarray(offset2, offset2 + MAX_PIECE_BYTES2).toString("base64");
+<           this.command(`tun-data-${this.id}-${++this.sequence}`, "tunnel_data", { data: data2 }, (error2) => {
+<             if (error2) callback(error2);
+<             else sendFrom(offset2 + MAX_PIECE_BYTES2);
+<           });
+<         };
+<         sendFrom(0);
+<       }
+<       _destroy(error2, callback) {
+<         deviceStreams.delete(this.id);
+<         clearTimeout(this.closeTimer);
+<         const { waiting } = this;
+<         this.waiting = null;
+<         clearTimeout(waiting?.timer);
+<         this.target.sendToAgent(this.agentId, {
+<           id: `tun-close-${this.id}`,
+<           type: "tunnel_close",
+<           payload: { tunnelId: this.id }
+<         });
+<         callback(error2);
+<       }
+<       receive(data2) {
+<         if (this.destroyed || this.readableEnded) return;
+<         this.push(Buffer.from(data2));
+<         if (this.readableLength > MAX_UNREAD_BYTES) this.destroy(new Error("the browser does not keep up"));
+<       }
+<       answered(commandId, error2) {
+<         if (this.waiting?.commandId !== commandId) return;
+<         this.waiting.settle(error2 === void 0 ? void 0 : new Error(error2));
+<       }
+<       closedByDevice() {
+<         this.closeTimer = setTimeout(() => this.push(null), CLOSE_GRACE_MS);
+<       }
+<       command(commandId, type, payload2, done) {
+<         const settle4 = (error2) => {
+<           clearTimeout(this.waiting?.timer);
+<           this.waiting = null;
+<           done(error2);
+<         };
+<         this.waiting = {
+<           commandId,
+<           settle: settle4,
+<           timer: setTimeout(() => settle4(new Error("the agent did not answer")), ANSWER_TIMEOUT_MS)
+<         };
+<         const sent = this.target.sendToAgent(this.agentId, { id: commandId, type, payload: { tunnelId: this.id, ...payload2 } });
+<         if (!sent) settle4(new Error("the agent is not connected"));
+<       }
+<     };
+<   }
+< });
+< 
+698950c699188
+<   const family3 = (0, import_node_net16.isIP)(address);
+---
+>   const family3 = (0, import_node_net17.isIP)(address);
+698953c699191
+<   const included = new import_node_net16.BlockList();
+---
+>   const included = new import_node_net17.BlockList();
+698956c699194
+<     const netFamily = (0, import_node_net16.isIP)(network2 ?? "");
+---
+>     const netFamily = (0, import_node_net17.isIP)(network2 ?? "");
+698963c699201
+<   const excluded2 = new import_node_net16.BlockList();
+---
+>   const excluded2 = new import_node_net17.BlockList();
+698965c699203
+<     const f = (0, import_node_net16.isIP)(entry4);
+---
+>     const f = (0, import_node_net17.isIP)(entry4);
+699073c699311
+< var import_node_crypto253, import_node_net16, import_drizzle_orm1456, import_zod381, DISCOVERY_TOPOLOGY_PROTOCOLS, DISCOVERY_TOPOLOGY_CONTEXTS, DISCOVERY_TOPOLOGY_DEADLINE_MS, DISCOVERY_TOPOLOGY_COMPLETED_GRACE_MS, MAX_INCLUDED, MAX_EXCLUDED, uuid316, hex642, discoveryTopologyDispatchSchema, trimmedSorted, NO_DISCOVERY_TARGETS;
+---
+> var import_node_crypto253, import_node_net17, import_drizzle_orm1456, import_zod381, DISCOVERY_TOPOLOGY_PROTOCOLS, DISCOVERY_TOPOLOGY_CONTEXTS, DISCOVERY_TOPOLOGY_DEADLINE_MS, DISCOVERY_TOPOLOGY_COMPLETED_GRACE_MS, MAX_INCLUDED, MAX_EXCLUDED, uuid316, hex642, discoveryTopologyDispatchSchema, trimmedSorted, NO_DISCOVERY_TARGETS;
+699078c699316
+<     import_node_net16 = require("net");
+---
+>     import_node_net17 = require("net");
+699121,699124c699359,699362
+<   const scanned = new Set(hosts.map((h) => h.ip).filter((ip) => (0, import_node_net17.isIP)(ip) !== 0));
+<   const kept = adjacency.filter((block3) => (0, import_node_net17.isIP)(block3.sourceDeviceIp) !== 0 && scanned.has(block3.sourceDeviceIp) && isDiscoveryTargetAuthorized(block3.sourceDeviceIp, targets2));
+<   if (kept.length < adjacency.length) {
+<     console.warn(`[reconcileTopology] Dropped ${adjacency.length - kept.length} adjacency block(s) whose source is not a host of this scan inside the job's targets`);
+---
+>   const scanned = new Set(hosts.map((h) => h.ip).filter((ip) => (0, import_node_net18.isIP)(ip) !== 0));
+>   const kept2 = adjacency.filter((block3) => (0, import_node_net18.isIP)(block3.sourceDeviceIp) !== 0 && scanned.has(block3.sourceDeviceIp) && isDiscoveryTargetAuthorized(block3.sourceDeviceIp, targets2));
+>   if (kept2.length < adjacency.length) {
+>     console.warn(`[reconcileTopology] Dropped ${adjacency.length - kept2.length} adjacency block(s) whose source is not a host of this scan inside the job's targets`);
+699126c699364
+<   return kept;
+---
+>   return kept2;
+699410c699648
+< var import_node_net17, import_drizzle_orm1457, db32, MEASURED_EDGE_AGEOUT_FLOOR_MS, MAX_MACS_PER_ACCESS_PORT;
+---
+> var import_node_net18, import_drizzle_orm1457, db32, MEASURED_EDGE_AGEOUT_FLOOR_MS, MAX_MACS_PER_ACCESS_PORT;
+699414c699652
+<     import_node_net17 = require("net");
+---
+>     import_node_net18 = require("net");
+705547,705548c705785,705786
+<     const kept = write8 === "repair" && written?.previousStatus !== "offline" || write8 === "open" && written?.previousStatus === "updating";
+<     if (written && !kept) {
+---
+>     const kept2 = write8 === "repair" && written?.previousStatus !== "offline" || write8 === "open" && written?.previousStatus === "updating";
+>     if (written && !kept2) {
+708364c708602
+< var import_hono18, import_zod384, import_drizzle_orm1473, import_crypto43, import_node_net18, AGENT_WS_CAPABILITIES, VALID_MONITOR_STATUSES, MAX_DESKTOP_SESSION_ID_BYTES, TERMINAL_TRANSITION_FAMILIES_ON_VALIDATION_FAILURE, activeConnections, PARTNER_TRUST_CHANGED_CHANNEL, partnerTrustSubscriber, partnerTrustSubscriptionPromise, agentCredentialSubscriber, agentCredentialSubscriptionPromise, AGENT_CREDENTIAL_RECHECK_TTL_MS, AGENT_CREDENTIAL_RECHECK_TIMEOUT_MS, AGENT_CREDENTIAL_RECHECK_GRACE_MS, AGENT_CREDENTIAL_DENIED_CLOSE_REASON, AGENT_CREDENTIAL_UNVERIFIED_CLOSE_REASON, AGENT_IDENTITY_CHANGED_CLOSE_CODE, AGENT_IDENTITY_CHANGED_CLOSE_REASON, AGENT_CREDENTIAL_DENIED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_REASON, WS_READY_STATE_OPEN, AGENT_CREDENTIAL_UNKNOWN_WARN_INTERVAL_MS, AGENT_CREDENTIAL_RECHECK_UNKNOWN_RETRY_MS, AGENT_CREDENTIAL_SUBSCRIBE_TIMEOUT_MS, AGENT_CREDENTIAL_REVOKED_CLOSE_REASON, agentSocketEpochs, lastAgentSocketEpoch, agentPingStates, AGENT_PING_INTERVAL_MS, AGENT_PONG_TIMEOUT_MS, VAULT_AUTO_SYNC_SNAPSHOT_FRESHNESS_MS, MONITOR_COMMAND_TYPES, commandResultSchema4, tunnelHttpResultSchema, MAX_PRECISE_RESULT_MEASURE_BYTES, MAX_ECHOED_FIELD_CHARS, MAX_ECHOED_ISSUES, ipHistoryEntrySchema, heartbeatMessageSchema, terminalOutputSchema, backupProgressMessageSchema, revocationLeaseRenewSchema, commandProgressMessageSchema, agentMessageSchema, WS_AUDIT_REQUEST, unverifiedLifecycleRecheckWarnedAt, NO_CERTIFICATE_ASSERTION, TERMINAL_DEVICE_STATUSES2, WS_RATE_WINDOW_SECONDS, WS_RATE_MAX_CONNECTIONS, WS_RATE_WINDOW_MS, wsConnTimestamps, MISSING_BEARER_WARN_DEBOUNCE_MS, MISSING_BEARER_WARN_MAX_TRACKED, MISSING_BEARER_WELL_FORMED_ID, MISSING_BEARER_MALFORMED_KEY, missingBearerWarnedAt, missingBearerPeriodStartedAt, missingBearerLinesThisPeriod, missingBearerSuppressedThisPeriod, missingBearerCountTimer, TERMINAL_OUTPUT_MAX_BYTES, SESSION_ID_MIN, SESSION_ID_MAX, terminalOutputFastPathSchema, terminalCommandResultSchema, desktopCommandResultSchema, UNREADABLE_DESKTOP_START_MESSAGE, TERMINAL_OUTPUT_OWNER_CACHE_TTL_MS, TERMINAL_OUTPUT_OWNER_CACHE_MAX_ENTRIES, terminalOutputOwnerCache, CROSS_TENANT_DROP_SUSPEND_THRESHOLD, CROSS_TENANT_DROP_WARN_THRESHOLD, CROSS_TENANT_DROP_WINDOW_MS, crossTenantDrops, AGENT_WS_SOCKET_KEY, AGENT_SOCKET_REVALIDATE_BATCH, AGENT_SOCKET_BATCH_EXPIRED;
+---
+> var import_hono18, import_zod384, import_drizzle_orm1473, import_crypto43, import_node_net19, AGENT_WS_CAPABILITIES, VALID_MONITOR_STATUSES, MAX_DESKTOP_SESSION_ID_BYTES, TERMINAL_TRANSITION_FAMILIES_ON_VALIDATION_FAILURE, activeConnections, PARTNER_TRUST_CHANGED_CHANNEL, partnerTrustSubscriber, partnerTrustSubscriptionPromise, agentCredentialSubscriber, agentCredentialSubscriptionPromise, AGENT_CREDENTIAL_RECHECK_TTL_MS, AGENT_CREDENTIAL_RECHECK_TIMEOUT_MS, AGENT_CREDENTIAL_RECHECK_GRACE_MS, AGENT_CREDENTIAL_DENIED_CLOSE_REASON, AGENT_CREDENTIAL_UNVERIFIED_CLOSE_REASON, AGENT_IDENTITY_CHANGED_CLOSE_CODE, AGENT_IDENTITY_CHANGED_CLOSE_REASON, AGENT_CREDENTIAL_DENIED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_CODE, AGENT_LEASE_SUPERSEDED_CLOSE_REASON, WS_READY_STATE_OPEN, AGENT_CREDENTIAL_UNKNOWN_WARN_INTERVAL_MS, AGENT_CREDENTIAL_RECHECK_UNKNOWN_RETRY_MS, AGENT_CREDENTIAL_SUBSCRIBE_TIMEOUT_MS, AGENT_CREDENTIAL_REVOKED_CLOSE_REASON, agentSocketEpochs, lastAgentSocketEpoch, agentPingStates, AGENT_PING_INTERVAL_MS, AGENT_PONG_TIMEOUT_MS, VAULT_AUTO_SYNC_SNAPSHOT_FRESHNESS_MS, MONITOR_COMMAND_TYPES, commandResultSchema4, tunnelHttpResultSchema, MAX_PRECISE_RESULT_MEASURE_BYTES, MAX_ECHOED_FIELD_CHARS, MAX_ECHOED_ISSUES, ipHistoryEntrySchema, heartbeatMessageSchema, terminalOutputSchema, backupProgressMessageSchema, revocationLeaseRenewSchema, commandProgressMessageSchema, agentMessageSchema, WS_AUDIT_REQUEST, unverifiedLifecycleRecheckWarnedAt, NO_CERTIFICATE_ASSERTION, TERMINAL_DEVICE_STATUSES2, WS_RATE_WINDOW_SECONDS, WS_RATE_MAX_CONNECTIONS, WS_RATE_WINDOW_MS, wsConnTimestamps, MISSING_BEARER_WARN_DEBOUNCE_MS, MISSING_BEARER_WARN_MAX_TRACKED, MISSING_BEARER_WELL_FORMED_ID, MISSING_BEARER_MALFORMED_KEY, missingBearerWarnedAt, missingBearerPeriodStartedAt, missingBearerLinesThisPeriod, missingBearerSuppressedThisPeriod, missingBearerCountTimer, TERMINAL_OUTPUT_MAX_BYTES, SESSION_ID_MIN, SESSION_ID_MAX, terminalOutputFastPathSchema, terminalCommandResultSchema, desktopCommandResultSchema, UNREADABLE_DESKTOP_START_MESSAGE, TERMINAL_OUTPUT_OWNER_CACHE_TTL_MS, TERMINAL_OUTPUT_OWNER_CACHE_MAX_ENTRIES, terminalOutputOwnerCache, CROSS_TENANT_DROP_SUSPEND_THRESHOLD, CROSS_TENANT_DROP_WARN_THRESHOLD, CROSS_TENANT_DROP_WINDOW_MS, crossTenantDrops, AGENT_WS_SOCKET_KEY, AGENT_SOCKET_REVALIDATE_BATCH, AGENT_SOCKET_BATCH_EXPIRED;
+708393c708631
+<     import_node_net18 = require("net");
+---
+>     import_node_net19 = require("net");
+708540c708778
+<           return (0, import_node_net18.isIP)(withoutZone) !== 0;
+---
+>           return (0, import_node_net19.isIP)(withoutZone) !== 0;
+712245c712483
+<   const version2 = (0, import_node_net19.isIP)(ip);
+---
+>   const version2 = (0, import_node_net20.isIP)(ip);
+712344c712582
+< var import_node_net19, import_bullmq54, CACHE_TTL_SECONDS2, FETCH_TIMEOUT_MS2, OFFLINE_WAIT_MS, ABUSE_SIGNALS_QUEUE, queue26;
+---
+> var import_node_net20, import_bullmq54, CACHE_TTL_SECONDS2, FETCH_TIMEOUT_MS2, OFFLINE_WAIT_MS, ABUSE_SIGNALS_QUEUE, queue26;
+712348c712586
+<     import_node_net19 = require("net");
+---
+>     import_node_net20 = require("net");
+717006c717244
+<   const release4 = await releaseDeviceRemoveReason(tx, deviceId3, "device_restored");
+---
+>   const release5 = await releaseDeviceRemoveReason(tx, deviceId3, "device_restored");
+717014c717252
+<   return { device, uninstallAlreadyDispatched: release4.alreadyDispatched > 0 };
+---
+>   return { device, uninstallAlreadyDispatched: release5.alreadyDispatched > 0 };
+720874,720875c721112,721113
+<   const release4 = await ghResp.json();
+<   if (requestedVersion && release4.tag_name !== requestedVersion) {
+---
+>   const release5 = await ghResp.json();
+>   if (requestedVersion && release5.tag_name !== requestedVersion) {
+720877c721115
+<       follow ? `Asked GitHub for binaries release ${requestedVersion} (named by server-only release ${follow.from}) but got ${release4.tag_name}` : `Asked GitHub for release ${requestedVersion} but got ${release4.tag_name}; refusing to register it`
+---
+>       follow ? `Asked GitHub for binaries release ${requestedVersion} (named by server-only release ${follow.from}) but got ${release5.tag_name}` : `Asked GitHub for release ${requestedVersion} but got ${release5.tag_name}; refusing to register it`
+720880,720881c721118,721119
+<   const version2 = release4.tag_name.replace(/^v/, "");
+<   const trustedManifest = await fetchTrustedReleaseManifest(release4.assets);
+---
+>   const version2 = release5.tag_name.replace(/^v/, "");
+>   const trustedManifest = await fetchTrustedReleaseManifest(release5.assets);
+720887c721125
+<       expectedRelease: release4.tag_name
+---
+>       expectedRelease: release5.tag_name
+720892c721130
+<           `Binaries release ${release4.tag_name} (named by server-only release ${follow.from}) is not a full release \u2014 refusing chained server-only releases`
+---
+>           `Binaries release ${release5.tag_name} (named by server-only release ${follow.from}) is not a full release \u2014 refusing chained server-only releases`
+720897c721135
+<           `Binaries release ${release4.tag_name} source commit mismatch: server-only release ${follow.from} names ${follow.expectedSourceCommit}, the ${release4.tag_name} manifest has ${identity5.sourceCommit ?? "none"}`
+---
+>           `Binaries release ${release5.tag_name} source commit mismatch: server-only release ${follow.from} names ${follow.expectedSourceCommit}, the ${release5.tag_name} manifest has ${identity5.sourceCommit ?? "none"}`
+720903c721141
+<         throw new ServerOnlyReleaseError(release4.tag_name, binariesRelease);
+---
+>         throw new ServerOnlyReleaseError(release5.tag_name, binariesRelease);
+720906c721144
+<         `[binarySync] ${release4.tag_name} is a server-only release; syncing the agent binaries it carries from ${binariesRelease}`
+---
+>         `[binarySync] ${release5.tag_name} is a server-only release; syncing the agent binaries it carries from ${binariesRelease}`
+720909c721147
+<         from: release4.tag_name,
+---
+>         from: release5.tag_name,
+720915c721153
+<       `Binaries release ${release4.tag_name} (named by server-only release ${follow.from}) has no verifiable release manifest`
+---
+>       `Binaries release ${release5.tag_name} (named by server-only release ${follow.from}) has no verifiable release manifest`
+720918c721156
+<   const fallbackChecksums = trustedManifest ? null : await parseChecksumsFallback(release4.assets);
+---
+>   const fallbackChecksums = trustedManifest ? null : await parseChecksumsFallback(release5.assets);
+720939c721177
+<       const asset = release4.assets.find((a) => a.name === assetName2);
+---
+>       const asset = release5.assets.find((a) => a.name === assetName2);
+720945c721183
+<         releaseTag: release4.tag_name
+---
+>         releaseTag: release5.tag_name
+720949c721187
+<           `[binarySync] Missing metadata for ${component} asset (release=${release4.tag_name}, asset=${assetName2}, component=${component}); skipping`
+---
+>           `[binarySync] Missing metadata for ${component} asset (release=${release5.tag_name}, asset=${assetName2}, component=${component}); skipping`
+720983c721221
+<         release4.body
+---
+>         release5.body
+721093c721331
+<   const release4 = await ghResp.json();
+---
+>   const release5 = await ghResp.json();
+721095c721333
+<   if (release4.tag_name !== expectedTag) {
+---
+>   if (release5.tag_name !== expectedTag) {
+721097c721335
+<       `Asked GitHub for release ${expectedTag} to backfill backup rows but got ${release4.tag_name}; refusing to register another release's backup binaries as ${currentVersion}`
+---
+>       `Asked GitHub for release ${expectedTag} to backfill backup rows but got ${release5.tag_name}; refusing to register another release's backup binaries as ${currentVersion}`
+721100,721101c721338,721339
+<   const trustedManifest = await fetchTrustedReleaseManifest(release4.assets);
+<   const fallbackChecksums = trustedManifest ? null : await parseChecksumsFallback(release4.assets);
+---
+>   const trustedManifest = await fetchTrustedReleaseManifest(release5.assets);
+>   const fallbackChecksums = trustedManifest ? null : await parseChecksumsFallback(release5.assets);
+721106c721344
+<     const asset = release4.assets.find((a) => a.name === assetName2);
+---
+>     const asset = release5.assets.find((a) => a.name === assetName2);
+721112c721350
+<       releaseTag: release4.tag_name
+---
+>       releaseTag: release5.tag_name
+721116c721354
+<         `[binarySync] Missing metadata for backup asset (release=${release4.tag_name}, asset=${assetName2}, component=backup); skipping`
+---
+>         `[binarySync] Missing metadata for backup asset (release=${release5.tag_name}, asset=${assetName2}, component=backup); skipping`
+721141c721379
+<         release4.body,
+---
+>         release5.body,
+721316c721554
+<       constructor(release4, binariesRelease) {
+---
+>       constructor(release5, binariesRelease) {
+721318c721556
+<           `${release4} is a server-only release; its agent binaries are in ${binariesRelease}. Pin BINARY_VERSION to ${binariesRelease}, or run a server image paired with ${binariesRelease}.`
+---
+>           `${release5} is a server-only release; its agent binaries are in ${binariesRelease}. Pin BINARY_VERSION to ${binariesRelease}, or run a server image paired with ${binariesRelease}.`
+721321c721559
+<         this.release = release4;
+---
+>         this.release = release5;
+732113c732351
+<   let kept = 0;
+---
+>   let kept2 = 0;
+732125c732363
+<       else if (result8.keptOwedPaymentDeletes) kept++;
+---
+>       else if (result8.keptOwedPaymentDeletes) kept2++;
+732130c732368
+<   return { stale: stale11.length, reaped, kept };
+---
+>   return { stale: stale11.length, reaped, kept: kept2 };
+737446c737684
+<       websiteUrl: https2(config3.websiteUrl),
+---
+>       websiteUrl: https3(config3.websiteUrl),
+737449c737687
+<     managedBy: config3.showManagedBy ? { name: input2.partner.name, logoUrl: logo(partnerBrand.logoUrl), websiteUrl: https2(input2.partner.billingWebsite) } : null,
+---
+>     managedBy: config3.showManagedBy ? { name: input2.partner.name, logoUrl: logo(partnerBrand.logoUrl), websiteUrl: https3(input2.partner.billingWebsite) } : null,
+737512c737750
+< var import_node_crypto331, TRUST_ELIGIBILITY_NOTE, HEX, https2, logo, hex;
+---
+> var import_node_crypto331, TRUST_ELIGIBILITY_NOTE, HEX, https3, logo, hex;
+737523c737761
+<     https2 = (v) => v && v.trim().length <= 2048 && /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(v.trim()) ? v.trim() : null;
+---
+>     https3 = (v) => v && v.trim().length <= 2048 && /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(v.trim()) ? v.trim() : null;
+750625c750863
+<       const kept = old.find((e) => e.contextKey === c.contextKey && e.family === c.family);
+---
+>       const kept2 = old.find((e) => e.contextKey === c.contextKey && e.family === c.family);
+750639,750640c750877,750878
+<         activeAlertId: kept?.activeAlertId ?? null,
+<         lastNotifiedAt: kept?.lastNotifiedAt ?? null
+---
+>         activeAlertId: kept2?.activeAlertId ?? null,
+>         lastNotifiedAt: kept2?.lastNotifiedAt ?? null
+750773c751011
+<       const literal = (0, import_node_net21.isIP)(monitor2.target);
+---
+>       const literal = (0, import_node_net22.isIP)(monitor2.target);
+750900c751138
+< var import_node_crypto369, import_node_net21, import_drizzle_orm2086, host, config2, refuse20, topologyMonitorDigest;
+---
+> var import_node_crypto369, import_node_net22, import_drizzle_orm2086, host, config2, refuse20, topologyMonitorDigest;
+750905c751143
+<     import_node_net21 = require("net");
+---
+>     import_node_net22 = require("net");
+753149c753387
+<   const release4 = async () => {
+---
+>   const release5 = async () => {
+753164c753402
+<       void release4();
+---
+>       void release5();
+753195c753433
+<     await release4();
+---
+>     await release5();
+754002,754003c754240,754241
+<     const kept = list4.filter((fact) => fact.osLine === canonical10);
+<     if (kept.length > 0) byMajor.set(major, kept);
+---
+>     const kept2 = list4.filter((fact) => fact.osLine === canonical10);
+>     if (kept2.length > 0) byMajor.set(major, kept2);
+755047,755048c755285,755286
+<     for (const release4 of asArray8(osNode?.SecurityReleases)) {
+<       const releaseNode = asObject3(release4);
+---
+>     for (const release5 of asArray8(osNode?.SecurityReleases)) {
+>       const releaseNode = asObject3(release5);
+760676c760914
+<   const { kept, dropped } = currentReadinessEntries(valid3, offering, conn.configVersion);
+---
+>   const { kept: kept2, dropped } = currentReadinessEntries(valid3, offering, conn.configVersion);
+760680c760918
+<   const readiness2 = mergeSurfaceReadiness(offering.capabilities, kept);
+---
+>   const readiness2 = mergeSurfaceReadiness(offering.capabilities, kept2);
+760773c761011
+<   const kept = /* @__PURE__ */ new Set([...exposure.names, ...exposure.extraToolNames]);
+---
+>   const kept2 = /* @__PURE__ */ new Set([...exposure.names, ...exposure.extraToolNames]);
+760776c761014
+<     exposedNames: input2.exposedNames.filter((n4) => kept.has(bareToolName4(n4))),
+---
+>     exposedNames: input2.exposedNames.filter((n4) => kept2.has(bareToolName4(n4))),
+760778c761016
+<     keepsFlowTool: (name) => kept.has(name)
+---
+>     keepsFlowTool: (name) => kept2.has(name)
+787714c787952
+<     const kept = declaringSites.slice(0, DECLARING_SITE_CAP2);
+---
+>     const kept2 = declaringSites.slice(0, DECLARING_SITE_CAP2);
+787716c787954
+<     for (const siteId of kept) for (const prefix2 of declarations.bySite.get(siteId).keys()) declarers.set(prefix2, [...declarers.get(prefix2) ?? [], siteId]);
+---
+>     for (const siteId of kept2) for (const prefix2 of declarations.bySite.get(siteId).keys()) declarers.set(prefix2, [...declarers.get(prefix2) ?? [], siteId]);
+787720c787958
+<     const siteIds = [.../* @__PURE__ */ new Set([...kept, ...[...bound2].map((r) => r.site_id)])].sort(byText);
+---
+>     const siteIds = [.../* @__PURE__ */ new Set([...kept2, ...[...bound2].map((r) => r.site_id)])].sort(byText);
+787729c787967
+<     for (const siteId of kept) {
+---
+>     for (const siteId of kept2) {
+794718c794956
+<   const version2 = (0, import_node_net23.isIP)(ip);
+---
+>   const version2 = (0, import_node_net24.isIP)(ip);
+794898c795136
+< var import_node_net23, import_drizzle_orm2430, CONSUMER_HOSTNAME_SQL, PROVIDER_DEFAULT_HOSTNAME_PATTERNS;
+---
+> var import_node_net24, import_drizzle_orm2430, CONSUMER_HOSTNAME_SQL, PROVIDER_DEFAULT_HOSTNAME_PATTERNS;
+794902c795140
+<     import_node_net23 = require("net");
+---
+>     import_node_net24 = require("net");
+796150c796388
+<   const version2 = (0, import_node_net24.isIP)(ip);
+---
+>   const version2 = (0, import_node_net25.isIP)(ip);
+796194c796432
+<   const version2 = (0, import_node_net24.isIP)(ip);
+---
+>   const version2 = (0, import_node_net25.isIP)(ip);
+796402c796640
+< var import_node_net24, import_drizzle_orm2434, SUSPENDED_CONSOLE_IP_KEY, DEAD_ACCOUNT_PROBE_KEY;
+---
+> var import_node_net25, import_drizzle_orm2434, SUSPENDED_CONSOLE_IP_KEY, DEAD_ACCOUNT_PROBE_KEY;
+796406c796644
+<     import_node_net24 = require("net");
+---
+>     import_node_net25 = require("net");
+799964,799966c800202,800204
+<       const kept = cand.concerns.filter((c) => visible.has(c.id));
+<       if (kept.length < 2) continue;
+<       const fingerprint4 = digestFingerprint(kept);
+---
+>       const kept2 = cand.concerns.filter((c) => visible.has(c.id));
+>       if (kept2.length < 2) continue;
+>       const fingerprint4 = digestFingerprint(kept2);
+799980c800218
+<         link: webReviewLink(cand.threadId, bySeverity(kept).map((c) => c.id)),
+---
+>         link: webReviewLink(cand.threadId, bySeverity(kept2).map((c) => c.id)),
+799982c800220
+<         ...buildDigestText(kept)
+---
+>         ...buildDigestText(kept2)
+806560,806562c806798,806800
+<           const kept = keepImportedOnUnreadableRow(item2, row2.failure.code, seen, this.counters, this.issues, target2);
+<           if (!kept) return this.failItem(row2, item2, target2, row2.failure.code);
+<           this.stage(kept);
+---
+>           const kept2 = keepImportedOnUnreadableRow(item2, row2.failure.code, seen, this.counters, this.issues, target2);
+>           if (!kept2) return this.failItem(row2, item2, target2, row2.failure.code);
+>           this.stage(kept2);
+813166,813167c813404,813405
+<     const kept = deviceRows.filter((row2) => !pruneIds.has(row2.id));
+<     const deviceIds = Array.from(new Set(kept.map((row2) => row2.deviceId)));
+---
+>     const kept2 = deviceRows.filter((row2) => !pruneIds.has(row2.id));
+>     const deviceIds = Array.from(new Set(kept2.map((row2) => row2.deviceId)));
+813181c813419
+<       const vendorRows = kept.filter((row2) => row2.vendor === vendor);
+---
+>       const vendorRows = kept2.filter((row2) => row2.vendor === vendor);
+815066c815304
+<   const release4 = opts.deps?.releaseLease ?? releaseLease3;
+---
+>   const release5 = opts.deps?.releaseLease ?? releaseLease3;
+815109c815347
+<       await release4(data2);
+---
+>       await release5(data2);
+815753c815991
+<   const kept = [];
+---
+>   const kept2 = [];
+815759c815997
+<       kept.push(id7);
+---
+>       kept2.push(id7);
+815774c816012
+<   return { kept, skippedByWinner };
+---
+>   return { kept: kept2, skippedByWinner };
+841753c841991
+<   const release4 = async () => {
+---
+>   const release5 = async () => {
+841790c842028
+<     await release4();
+---
+>     await release5();
+841796c842034
+<     release: release4
+---
+>     release: release5
+842685c842923
+<     let release4;
+---
+>     let release5;
+842687c842925
+<       release4 = await acquire3();
+---
+>       release5 = await acquire3();
+842697c842935
+<       release4();
+---
+>       release5();
+842703c842941
+<       release4();
+---
+>       release5();
+842708c842946
+<       release4();
+---
+>       release5();
+842723c842961
+<         release4();
+---
+>         release5();
+906920c907158
+<   const kept = cookie.attributes.filter((a) => !PROXY_OWNED_COOKIE_ATTRIBUTES.has(a.name)).map((a) => a.raw);
+---
+>   const kept2 = cookie.attributes.filter((a) => !PROXY_OWNED_COOKIE_ATTRIBUTES.has(a.name)).map((a) => a.raw);
+906922c907160
+<   return [`${cookie.name}=${cookie.value}`, ...kept, ...forced].join("; ");
+---
+>   return [`${cookie.name}=${cookie.value}`, ...kept2, ...forced].join("; ");
+906938,906939c907176,907177
+<     const kept = value(name);
+<     if (kept) headers.set(name, kept);
+---
+>     const kept2 = value(name);
+>     if (kept2) headers.set(name, kept2);
+907202c907440
+<     });
+---
+>     }, { mayKeepConnection: true });
+921677c921915
+< var import_node_net20 = require("net");
+---
+> var import_node_net21 = require("net");
+921693c921931
+<   if (!ip || (0, import_node_net20.isIP)(ip) === 0 || isNonPublicAddress(ip)) return null;
+---
+>   if (!ip || (0, import_node_net21.isIP)(ip) === 0 || isNonPublicAddress(ip)) return null;
+921815c922053
+<     const kept = resolved.length > 0 ? import_drizzle_orm1530.sql`AND m.gateway_id NOT IN (${import_drizzle_orm1530.sql.join(resolved.map((r) => import_drizzle_orm1530.sql`${r.gatewayId}::uuid`), import_drizzle_orm1530.sql`, `)})` : import_drizzle_orm1530.sql``;
+---
+>     const kept2 = resolved.length > 0 ? import_drizzle_orm1530.sql`AND m.gateway_id NOT IN (${import_drizzle_orm1530.sql.join(resolved.map((r) => import_drizzle_orm1530.sql`${r.gatewayId}::uuid`), import_drizzle_orm1530.sql`, `)})` : import_drizzle_orm1530.sql``;
+921821c922059
+<        WHERE g.id = m.gateway_id AND m.device_id = ${device.id}::uuid AND m.is_current ${kept} ${protectedRows}`);
+---
+>        WHERE g.id = m.gateway_id AND m.device_id = ${device.id}::uuid AND m.is_current ${kept2} ${protectedRows}`);
+929370c929608
+<   const kept = [];
+---
+>   const kept2 = [];
+929375c929613
+<       kept.push(event);
+---
+>       kept2.push(event);
+929383c929621
+<   return { kept, noiseDropped: events.length - kept.length };
+---
+>   return { kept: kept2, noiseDropped: events.length - kept2.length };
+930239,930241c930477,930479
+<   const kept = unreported.filter((row2) => row2.lastSeenAt.getTime() >= cutoff5);
+<   const overflow = reportedIds.size + kept.length - WORKLOADS_RETAINED_MAX_PER_RUNTIME;
+<   const trimmed2 = overflow > 0 ? [...kept].sort((a, b) => a.lastSeenAt.getTime() - b.lastSeenAt.getTime() || a.id.localeCompare(b.id)).slice(0, overflow) : [];
+---
+>   const kept2 = unreported.filter((row2) => row2.lastSeenAt.getTime() >= cutoff5);
+>   const overflow = reportedIds.size + kept2.length - WORKLOADS_RETAINED_MAX_PER_RUNTIME;
+>   const trimmed2 = overflow > 0 ? [...kept2].sort((a, b) => a.lastSeenAt.getTime() - b.lastSeenAt.getTime() || a.id.localeCompare(b.id)).slice(0, overflow) : [];
+934253c934491
+< var MAX_BODY_BYTES2 = 16 * 1024;
+---
+> var MAX_BODY_BYTES3 = 16 * 1024;
+934290c934528
+<     if (Number.isFinite(len) && len > MAX_BODY_BYTES2) return c.json({ error: "Body too large" }, 413);
+---
+>     if (Number.isFinite(len) && len > MAX_BODY_BYTES3) return c.json({ error: "Body too large" }, 413);
+982808c983046
+<   const release4 = async () => {
+---
+>   const release5 = async () => {
+982817c983055
+<     return result8 === "OK" ? { status: "reserved", release: release4 } : { status: "duplicate" };
+---
+>     return result8 === "OK" ? { status: "reserved", release: release5 } : { status: "duplicate" };
+982819c983057
+<     void release4();
+---
+>     void release5();
+1048275,1048276c1048513,1048514
+<       const kept = current2.filter((row2) => !removing.has(row2.id));
+<       const taken = new Set(kept.map((row2) => `${row2.level}:${row2.targetId}`));
+---
+>       const kept2 = current2.filter((row2) => !removing.has(row2.id));
+>       const taken = new Set(kept2.map((row2) => `${row2.level}:${row2.targetId}`));
+1048290c1048528
+<       const proposed = kept.map((row2) => {
+---
+>       const proposed = kept2.map((row2) => {
+1062706c1062944
+<   const kept = rows18.slice(0, maxRows);
+---
+>   const kept2 = rows18.slice(0, maxRows);
+1062708c1062946
+<   for (const row2 of kept) {
+---
+>   for (const row2 of kept2) {
+1095930c1096168
+< var import_node_net22 = require("net");
+---
+> var import_node_net23 = require("net");
+1095956a1096195
+> init_deviceHttp();
+1096351c1096590
+<   const pattern = `${ip}/${(0, import_node_net22.isIP)(ip) === 6 ? 128 : 32}:${body2.port}`;
+---
+>   const pattern = `${ip}/${(0, import_node_net23.isIP)(ip) === 6 ? 128 : 32}:${body2.port}`;
+1096729a1096969
+>     closeKeptConnections(id7);
+1101452,1101453c1101692,1101693
+<   const kept = new Set(stored2?.permittedOfferingIds ?? []);
+<   return (ids3 ?? []).filter((id7) => !kept.has(id7));
+---
+>   const kept2 = new Set(stored2?.permittedOfferingIds ?? []);
+>   return (ids3 ?? []).filter((id7) => !kept2.has(id7));
+1127301c1127541
+<   const release4 = async (tenants, keepConnectionRef) => {
+---
+>   const release5 = async (tenants, keepConnectionRef) => {
+1127320c1127560
+<     await release4(grant, null);
+---
+>     await release5(grant, null);
+1127331c1127571
+<       await release4(grant, null);
+---
+>       await release5(grant, null);
+1127360c1127600
+<     await release4(grant, result8.ok ? chosen.connectionRef : null);
+---
+>     await release5(grant, result8.ok ? chosen.connectionRef : null);
+1127364c1127604
+<     await release4(grant, null);
+---
+>     await release5(grant, null);
+1127374c1127614
+<     await release4(grant, null);
+---
+>     await release5(grant, null);
+1155256c1155496
+<   async function release4(orgId2, jobId, outcome3) {
+---
+>   async function release5(orgId2, jobId, outcome3) {
+1155333c1155573
+<   return { ensureJob, claimDue, recordProgress, release: release4, list: list4, get: get2 };
+---
+>   return { ensureJob, claimDue, recordProgress, release: release5, list: list4, get: get2 };
+1157282c1157522
+<     const kept = reenabled ? "updated" : "unchanged";
+---
+>     const kept2 = reenabled ? "updated" : "unchanged";
+1157290c1157530
+<       return kept;
+---
+>       return kept2;
+1157297c1157537
+<       return kept;
+---
+>       return kept2;
+1157299c1157539
+<     if (decision === "current") return kept;
+---
+>     if (decision === "current") return kept2;
+1158162,1158163c1158402,1158403
+< var import_node_net25 = require("net");
+< var import_node_tls = require("tls");
+---
+> var import_node_net26 = require("net");
+> var import_node_tls2 = require("tls");
+1158167a1158408
+> init_deviceHttp();
+1158200c1158441
+<   const kept = lines.filter((line5) => FORWARDED_HANDSHAKE_HEADERS.includes(line5.slice(0, line5.indexOf(":")).trim().toLowerCase()));
+---
+>   const kept2 = lines.filter((line5) => FORWARDED_HANDSHAKE_HEADERS.includes(line5.slice(0, line5.indexOf(":")).trim().toLowerCase()));
+1158202c1158443
+<     head: ["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", ...kept, "", ""].join("\r\n"),
+---
+>     head: ["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", ...kept2, "", ""].join("\r\n"),
+1158238a1158480
+>   makeRoomForLiveConnection(session3.agentId);
+1158246c1158488
+<   const device = tunnelScheme(session3) === "https" ? (0, import_node_tls.connect)({
+---
+>   const device = tunnelScheme(session3) === "https" ? (0, import_node_tls2.connect)({
+1158248c1158490
+<     ...(0, import_node_net25.isIP)(session3.targetHost) ? {} : { servername: session3.targetHost },
+---
+>     ...(0, import_node_net26.isIP)(session3.targetHost) ? {} : { servername: session3.targetHost },

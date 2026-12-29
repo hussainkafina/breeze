@@ -13,10 +13,11 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db, withSystemDbAccessContext } from '../db';
 import { tunnelSessions, devices } from '../db/schema';
 import { sendCommandToAgentAwaitResult } from '../services/agentCommandAwait';
+import { keepsConnectionsOpen, requestOverKeptConnection } from '../services/deviceHttp';
 import { getActiveAllowlistPatterns } from '../services/tunnelAllowlist';
 import { tunnelHttpCommandPrefix } from '../services/tunnelHttpCommandId';
 import { tunnelDestinationMatches } from '../services/tunnelPattern';
-import { isAgentConnected } from './agentWs';
+import { isAgentConnected, sendCommandToAgent } from './agentWs';
 import { checkRemoteAccess } from '../services/remoteAccessPolicy';
 import { getSignKey, getVerifyKey, buildHeader } from '../services/jwt';
 import { authorizeRemoteSessionContinuation } from '../services/remoteWsAuthorization';
@@ -328,6 +329,7 @@ export async function dispatchTunnelHttpRequest(
   tunnelId: string,
   session: ReachableTunnel,
   request: { method: string; path: string; headers: Record<string, string[]>; bodyB64: string },
+  options: { mayKeepConnection?: boolean } = {},
 ): Promise<TunnelDispatchOutcome> {
   // These routes have no request-scoped DB context. The session lookup
   // established trusted org/device/site values under a bounded system read;
@@ -349,6 +351,24 @@ export async function dispatchTunnelHttpRequest(
   const current = await loadTunnelRow(tunnelId);
   if (!current || !(CONNECTABLE_TUNNEL_STATUSES as readonly string[]).includes(current.session.status)) {
     return { ok: false, status: 502, message: 'Tunnel closed', reason: 'tunnel_closed' };
+  }
+
+  // An open connection outlives the agent's own check of the rules, so they are checked here each time.
+  if (options.mayKeepConnection && tunnelScheme(session) === 'https' && keepsConnectionsOpen(session.orgId)
+    && allowlistRules.some((rule) => tunnelDestinationMatches(rule, session.targetHost, session.targetPort))) {
+    const outcome = await requestOverKeptConnection({
+      tunnelId,
+      agentId: session.agentId,
+      targetHost: session.targetHost,
+      targetPort: session.targetPort,
+      skipTlsVerify: session.skipTlsVerify,
+      allowlistRules,
+      sendToAgent: sendCommandToAgent,
+    }, { ...request, body: Buffer.from(request.bodyB64, 'base64') }, HTTP_REQUEST_TIMEOUT_MS);
+    if (outcome?.ok) return { ok: true, upstream: outcome.response };
+    if (outcome?.reason === 'closed') return { ok: false, status: 502, message: 'Tunnel closed', reason: 'tunnel_closed' };
+    if (outcome?.reason === 'timeout') return { ok: false, status: 504, message: 'Upstream timeout', reason: 'timeout' };
+    if (outcome) return { ok: false, status: 502, message: 'Bridge agent error', reason: 'agent_error' };
   }
 
   const awaitResult = await sendCommandToAgentAwaitResult(

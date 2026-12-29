@@ -14,6 +14,7 @@ import { parse as parseCookies } from 'hono/utils/cookie';
 import { getTunnelExtraPorts, getTunnelOriginConfig, buildTunnelOrigin, matchTunnelAddress } from '../config/tunnelOrigin';
 import { TUNNEL_SITE_ASSERTION_HEADER, decideTunnelHost } from '../middleware/tunnelHostDispatch';
 import { createAuditLogAsync } from '../services/auditService';
+import { makeRoomForLiveConnection } from '../services/deviceHttp';
 import { DeviceStream } from '../services/deviceStream';
 import { captureException } from '../services/sentry';
 import { checkTunnelHttpRate } from '../services/tunnelHttpBudget';
@@ -98,6 +99,7 @@ async function relayUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer):
   await bumpTunnelActivity(tunnelId, session.lastActivityAt);
   if (socket.destroyed) return;
 
+  makeRoomForLiveConnection(session.agentId);
   const wire = new DeviceStream({
     agentId: session.agentId,
     targetHost: session.targetHost,

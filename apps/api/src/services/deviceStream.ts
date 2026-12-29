@@ -10,6 +10,8 @@
 import { randomUUID } from 'node:crypto';
 import { Duplex } from 'node:stream';
 
+/** Connections a 0.133.0 agent carries at once, SSH consoles included (defaultMaxSessions). */
+export const AGENT_STREAM_LIMIT = 5;
 const MAX_PIECE_BYTES = 64 * 1024;
 const ANSWER_TIMEOUT_MS = 15_000;
 /** The agent cannot be told to pause: a reader this far behind is cut off. */
@@ -33,7 +35,8 @@ export class DeviceStream extends Duplex {
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
   private waiting: { commandId: string; settle: (error?: Error) => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
-  constructor(private readonly target: DeviceStreamTarget) {
+  /** `kept`: one of the connections services/deviceHttp.ts keeps open, not a live one. */
+  constructor(private readonly target: DeviceStreamTarget, readonly kept = false) {
     super({ allowHalfOpen: false });
     deviceStreams.set(this.id, this);
   }
@@ -87,6 +90,7 @@ export class DeviceStream extends Duplex {
   }
 
   closedByDevice(): void {
+    this.emit('closing');
     this.closeTimer = setTimeout(() => this.push(null), CLOSE_GRACE_MS);
   }
 
@@ -102,6 +106,10 @@ export class DeviceStream extends Duplex {
     const sent = this.target.sendToAgent(this.agentId, { id: commandId, type, payload: { tunnelId: this.id, ...payload } });
     if (!sent) settle(new Error('the agent is not connected'));
   }
+}
+
+export function countDeviceStreams(agentId: string, kept: boolean): number {
+  return [...deviceStreams.values()].filter((stream) => stream.agentId === agentId && stream.kept === kept).length;
 }
 
 /** Bytes from an agent; false when they belong to no stream of that agent. */

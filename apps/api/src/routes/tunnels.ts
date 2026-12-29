@@ -47,6 +47,7 @@ import { canAccessSite, PERMISSIONS, type UserPermissions } from '../services/pe
 import { createRemoteSession, RemoteSessionDeniedError } from '../services/remoteSessionCreate';
 import { evaluateCapability, partnerIdForDevice, trustDenyBody, unresolvedPartnerDecision } from '../services/partnerTrust';
 import { cancelPendingAgentCommandsByPrefix } from '../services/agentCommandAwait';
+import { closeKeptConnections } from '../services/deviceHttp';
 import { TUNNEL_CLOSED_ERROR, tunnelHttpCommandPrefix } from './tunnelHttpCore';
 import { partnerTrustMode } from '../config/partnerTrustMode';
 import { buildPathModeTicketUrl, buildTunnelEnterUrl, getTunnelOriginConfig } from '../config/tunnelOrigin';
@@ -1234,6 +1235,7 @@ tunnelRoutes.delete(
     // and, best effort, on the other API processes once this close commits
     // (#13656 W2d; the status re-read in tunnelHttpCore.ts still gates sends).
     cancelPendingAgentCommandsByPrefix(tunnelHttpCommandPrefix(id), TUNNEL_CLOSED_ERROR);
+    closeKeptConnections(id);
 
     // Revoke any viewer JWTs minted for this tunnel. The service logs if Redis
     // is unavailable; the check path (requireViewerToken) fails closed.

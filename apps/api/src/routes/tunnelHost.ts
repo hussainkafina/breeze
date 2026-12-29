@@ -291,7 +291,7 @@ tunnelHostRoutes.all('*', async (c) => {
       path: url.pathname + url.search,
       headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
       bodyB64,
-    });
+    }, { mayKeepConnection: true });
   } finally {
     slot.release();
   }

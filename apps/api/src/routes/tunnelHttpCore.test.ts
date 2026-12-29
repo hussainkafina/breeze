@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gzipSync } from 'node:zlib';
 
 const { whereMock, rereadRows, selectWhereMock } = vi.hoisted(() => ({
@@ -26,7 +26,11 @@ vi.mock('drizzle-orm', async (importActual) => {
     and: vi.fn((...a: unknown[]) => ({ op: 'and', a })),
   };
 });
-vi.mock('./agentWs', () => ({ isAgentConnected: vi.fn(() => true) }));
+vi.mock('./agentWs', () => ({ isAgentConnected: vi.fn(() => true), sendCommandToAgent: vi.fn(() => true) }));
+const { keptMock } = vi.hoisted(() => ({ keptMock: vi.fn() }));
+vi.mock('../services/deviceHttp', async (importActual) => ({
+  ...await importActual<typeof import('../services/deviceHttp')>(), requestOverKeptConnection: keptMock,
+}));
 const { sendCommandMock } = vi.hoisted(() => ({ sendCommandMock: vi.fn() }));
 vi.mock('../services/agentCommandAwait', () => ({ sendCommandToAgentAwaitResult: sendCommandMock }));
 vi.mock('../services/remoteAccessPolicy', () => ({ checkRemoteAccess: vi.fn() }));
@@ -49,6 +53,7 @@ import {
 
 import { authorizeRemoteSessionContinuation } from '../services/remoteWsAuthorization';
 import { PERMISSIONS } from '../services/permissions';
+import { getActiveAllowlistPatterns } from '../services/tunnelAllowlist';
 
 const TUNNEL_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OTHER_TUNNEL = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -124,6 +129,49 @@ describe('tunnelHttpCore', () => {
         await expect(dispatchTunnelHttpRequest(TUNNEL_ID, session, request)).resolves.toMatchObject({ ok: true });
       }
       expect(sendCommandMock).toHaveBeenCalledTimes(CONNECTABLE_TUNNEL_STATUSES.length);
+    });
+
+    describe('kept connections', () => {
+      const https = { ...session, targetPort: 443, scheme: 'https' } as ReachableTunnel;
+      const kept = { mayKeepConnection: true };
+      const agentAnswer = { status: 'completed', stdout: JSON.stringify({ status: 201, headers: {}, bodyB64: '' }) };
+      beforeEach(() => {
+        vi.stubEnv('TUNNEL_KEEP_OPEN_ORGS', 'org-1');
+        rereadRows.value = rowWithStatus('active');
+        vi.mocked(getActiveAllowlistPatterns).mockResolvedValue(['192.168.1.0/24:443']);
+        sendCommandMock.mockReset().mockResolvedValue(agentAnswer);
+        keptMock.mockReset().mockResolvedValue({ ok: true, response: { status: 200, headers: {}, bodyB64: '', truncated: false } });
+      });
+      afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.mocked(getActiveAllowlistPatterns).mockResolvedValue([]);
+      });
+
+      it('serve an HTTPS device of a named organization', async () => {
+        await expect(dispatchTunnelHttpRequest(TUNNEL_ID, https, request, kept)).resolves.toMatchObject({ ok: true, upstream: { status: 200 } });
+        expect(sendCommandMock).not.toHaveBeenCalled();
+      });
+
+      it('are not used for another organization, plain HTTP, path mode, or a target no rule permits any more', async () => {
+        await dispatchTunnelHttpRequest(TUNNEL_ID, { ...https, orgId: 'org-2' }, request, kept);
+        await dispatchTunnelHttpRequest(TUNNEL_ID, session, request, kept);
+        await dispatchTunnelHttpRequest(TUNNEL_ID, https, request);
+        vi.mocked(getActiveAllowlistPatterns).mockResolvedValue(['192.168.2.0/24:443']);
+        await dispatchTunnelHttpRequest(TUNNEL_ID, https, request, kept);
+        expect(keptMock).not.toHaveBeenCalled();
+        expect(sendCommandMock).toHaveBeenCalledTimes(4);
+      });
+
+      it('leave the request to the agent on null, and never repeat one that failed', async () => {
+        keptMock.mockResolvedValueOnce(null);
+        await expect(dispatchTunnelHttpRequest(TUNNEL_ID, https, request, kept)).resolves.toMatchObject({ ok: true, upstream: { status: 201 } });
+        sendCommandMock.mockClear();
+        for (const [reason, expected] of [['closed', 'tunnel_closed'], ['timeout', 'timeout'], ['failed', 'agent_error']]) {
+          keptMock.mockResolvedValueOnce({ ok: false, reason });
+          await expect(dispatchTunnelHttpRequest(TUNNEL_ID, https, request, kept)).resolves.toMatchObject({ ok: false, reason: expected });
+        }
+        expect(sendCommandMock).not.toHaveBeenCalled();
+      });
     });
 
     it('re-reads THIS tunnel’s row by primary key', async () => {
