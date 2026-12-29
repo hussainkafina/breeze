@@ -1,0 +1,177 @@
+312259,312260c312259,312260
+<         const deviceFailed = deviceResult ? deviceResult.status === "failed" : result8.status === "failed" || !dispatched.has(deviceId3);
+<         if (deviceFailed) {
+---
+>         const deviceFailed2 = deviceResult ? deviceResult.status === "failed" : result8.status === "failed" || !dispatched.has(deviceId3);
+>         if (deviceFailed2) {
+680788a680789,680798
+> function failureDetail(error2) {
+>   for (const [pattern, detail2] of [
+>     [/refused/i, "refused"],
+>     [/reset|broken pipe/i, "reset"],
+>     [/malformed/i, "malformed"],
+>     [/EOF/, "cut_off"],
+>     [/no route|unreachable/i, "unreachable"]
+>   ]) if (pattern.test(error2)) return detail2;
+>   return "other";
+> }
+680842c680852
+<     return { ok: false, status: 502, message: "Bridge agent error", reason: "agent_error" };
+---
+>     return { ok: false, status: 502, message: "Bridge agent error", reason: "agent_error", detail: failureDetail(err3) };
+696882a696893,696902
+> function slowDownDevice(device, atOnce) {
+>   const lower2 = Math.max(1, Math.min(atOnce, slowedTo(device) ?? atOnce));
+>   slowed.delete(device);
+>   slowed.set(device, { atOnce: lower2, until: Date.now() + SLOWED_MS });
+>   if (slowed.size > MAX_SLOWED) slowed.delete(slowed.keys().next().value);
+> }
+> function slowedTo(device) {
+>   const entry4 = device === void 0 ? void 0 : slowed.get(device);
+>   return entry4 && entry4.until > Date.now() ? entry4.atOnce : void 0;
+> }
+696884,696885c696904,696905
+<   for (const [scope3, key18] of entries4) {
+<     if ((inFlight4.get(key18) ?? 0) >= TUNNEL_HTTP_CONCURRENCY_LIMITS[scope3]) return scope3;
+---
+>   for (const [scope3, key18, device] of entries4) {
+>     if ((inFlight4.get(key18) ?? 0) >= (slowedTo(device) ?? TUNNEL_HTTP_CONCURRENCY_LIMITS[scope3])) return scope3;
+696964c696984
+< var TUNNEL_HTTP_RATE_LIMITS, TUNNEL_HTTP_CONCURRENCY_LIMITS, SCOPES, idFor, BUDGET_UNAVAILABLE_RETRY_SECONDS, TUNNEL_HTTP_QUEUE_LIMITS, inFlight4, queues, entriesFor, tunnelKeyOf, refused6;
+---
+> var TUNNEL_HTTP_RATE_LIMITS, TUNNEL_HTTP_CONCURRENCY_LIMITS, SCOPES, idFor, BUDGET_UNAVAILABLE_RETRY_SECONDS, TUNNEL_HTTP_QUEUE_LIMITS, inFlight4, queues, entriesFor, tunnelKeyOf, slowed, MAX_SLOWED, SLOWED_MS, refused6;
+696978c696998
+<     entriesFor = (keys2) => SCOPES.map((scope3) => [scope3, `${scope3}:${idFor(keys2, scope3)}`]);
+---
+>     entriesFor = (keys2) => SCOPES.map((scope3) => [scope3, `${scope3}:${idFor(keys2, scope3)}`, scope3 === "tunnel" ? keys2.device : void 0]);
+696979a697000,697002
+>     slowed = /* @__PURE__ */ new Map();
+>     MAX_SLOWED = 1e3;
+>     SLOWED_MS = 12 * 60 * 6e4;
+907420a907444,907465
+> function isPageVisit(c, dests = ["document"]) {
+>   return c.req.method === "GET" && dests.includes(c.req.header("sec-fetch-dest")?.trim().toLowerCase() ?? "");
+> }
+> function redirectToOtherPort(upstream, targetOrigin, otherPorts) {
+>   if (!upstream.status || upstream.status < 300 || upstream.status > 399) return null;
+>   const location = Object.entries(upstream.headers ?? {}).find(([name]) => name.toLowerCase() === "location")?.[1][0];
+>   if (!location || !URL.canParse(location, targetOrigin)) return null;
+>   const to = new URL(location, targetOrigin);
+>   const device = new URL(targetOrigin);
+>   if (!/^https?:$/.test(to.protocol) || to.hostname !== device.hostname || to.origin === device.origin) return null;
+>   if (otherPorts.some((pair) => new URL(pair.device).origin === to.origin)) return null;
+>   const port2 = to.port || (to.protocol === "https:" ? "443" : "80");
+>   return port2 === (device.port || (device.protocol === "https:" ? "443" : "80")) ? null : port2;
+> }
+> function movedPage(c, port2) {
+>   recordTunnelHttpOutcome("host", "proxied");
+>   return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open port ${port2}</title></head><body style="background:#fff;color:#111;font-family:sans-serif;padding:2em"><h1>This device uses port ${port2} for its web page</h1><p>Go back in Breeze and open the device on port <b>${port2}</b>. If that port is not listed, it has to be allowed for this device first.</p></body></html>`);
+> }
+> function signInAgainPage(c) {
+>   recordTunnelHttpOutcome("host", "auth_failed");
+>   return c.html('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open this device in a new tab</title></head><body style="background:#fff;color:#111;font-family:sans-serif;padding:2em"><h1>Open this device in a new tab first</h1><p>This window has no Breeze login for the device. Windows opened from the page inside Breeze do not get one, and a login ends after 5 minutes without use.</p><ol><li>Close this window and go back to Breeze.</li><li>Click <b>Open In New Tab</b> above the device page.</li><li>Sign in to the device in that tab, and open this window from there.</li></ol></body></html>', 401);
+> }
+907463a907509,907522
+> var PAGE_FILE_DESTS = /* @__PURE__ */ new Set(["style", "script", "image", "font"]);
+> var PAGE_DESTS = /* @__PURE__ */ new Set(["document", "iframe", "frame"]);
+> var SLOWER_LIMITS = [2, 1];
+> function deviceFailed(outcome3) {
+>   return !outcome3.ok && (outcome3.reason === "timeout" || outcome3.reason === "agent_error");
+> }
+> var logWord = (word) => /^[a-z]{1,20}$/.test(word) ? word : "unknown";
+> function nameFileType(headers, dest) {
+>   const type = dest === "style" ? "text/css" : dest === "script" ? "text/javascript" : null;
+>   const name = Object.keys(headers).find((key18) => key18.toLowerCase() === "content-type");
+>   const sent = name ? headers[name][0]?.split(";")[0].trim().toLowerCase() : "";
+>   if (!type || sent && !["text/plain", "application/octet-stream"].includes(sent)) return headers;
+>   return { ...headers, [name ?? "content-type"]: [type] };
+> }
+907504c907563
+<   if (!auth) return authFailed(c);
+---
+>   if (!auth) return isPageVisit(c) ? signInAgainPage(c) : authFailed(c);
+907510c907569,907570
+<   const budgetKeys = { userId: auth.userId, tunnelId, agentId: session3.agentId };
+---
+>   const device = `${session3.agentId}|${targetOrigin}`;
+>   const budgetKeys = { userId: auth.userId, tunnelId, agentId: session3.agentId, device };
+907521a907582
+>   const method2 = c.req.method.toUpperCase();
+907523,907525c907584,907604
+<   const slot2 = await acquireTunnelHttpSlot(budgetKeys, { signal });
+<   if (!slot2.ok) {
+<     if (slot2.reason === "aborted") {
+---
+>   const dest = c.req.header("sec-fetch-dest")?.trim().toLowerCase() ?? "";
+>   const attempts = method2 === "GET" && PAGE_FILE_DESTS.has(dest) ? 1 + SLOWER_LIMITS.length : 1;
+>   let bodyB64;
+>   let outcome3;
+>   for (let attempt3 = 1; attempt3 <= attempts; attempt3 += 1) {
+>     const slot2 = await acquireTunnelHttpSlot(budgetKeys, { signal });
+>     if (!slot2.ok) {
+>       if (slot2.reason === "aborted") {
+>         recordTunnelHttpOutcome("host", "client_aborted");
+>         return c.body(null, CLIENT_CLOSED_REQUEST);
+>       }
+>       recordTunnelHttpOutcome(
+>         "host",
+>         slot2.reason === "queue_full" ? "queue_full" : slot2.reason === "timeout" ? "queue_timeout" : "rate_limited"
+>       );
+>       console.warn(`[tunnel-host] no room tunnel=${tunnelId} reason=${slot2.scope}_${slot2.reason} dest=${logWord(dest)}`);
+>       c.header("retry-after", "1");
+>       return c.text("Too many concurrent requests", 429);
+>     }
+>     if (signal.aborted) {
+>       slot2.release();
+907529,907553c907608,907624
+<     recordTunnelHttpOutcome(
+<       "host",
+<       slot2.reason === "queue_full" ? "queue_full" : slot2.reason === "timeout" ? "queue_timeout" : "rate_limited"
+<     );
+<     c.header("retry-after", "1");
+<     return c.text("Too many concurrent requests", 429);
+<   }
+<   if (signal.aborted) {
+<     slot2.release();
+<     recordTunnelHttpOutcome("host", "client_aborted");
+<     return c.body(null, CLIENT_CLOSED_REQUEST);
+<   }
+<   let outcome3;
+<   try {
+<     await bumpTunnelActivity(tunnelId, session3.lastActivityAt);
+<     const method2 = c.req.method.toUpperCase();
+<     const bodyB64 = method2 === "GET" || method2 === "HEAD" ? "" : Buffer.from(await c.req.arrayBuffer()).toString("base64");
+<     outcome3 = await dispatchTunnelHttpRequest(tunnelId, session3, {
+<       method: method2,
+<       path: url.pathname + url.search,
+<       headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
+<       bodyB64
+<     }, { mayKeepConnection: true });
+<   } finally {
+<     slot2.release();
+---
+>     const started = Date.now();
+>     try {
+>       await bumpTunnelActivity(tunnelId, session3.lastActivityAt);
+>       bodyB64 ??= method2 === "GET" || method2 === "HEAD" ? "" : Buffer.from(await c.req.arrayBuffer()).toString("base64");
+>       outcome3 = await dispatchTunnelHttpRequest(tunnelId, session3, {
+>         method: method2,
+>         path: url.pathname + url.search,
+>         headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
+>         bodyB64
+>       }, { mayKeepConnection: true });
+>       if (deviceFailed(outcome3) && (PAGE_FILE_DESTS.has(dest) || PAGE_DESTS.has(dest))) slowDownDevice(device, SLOWER_LIMITS[Math.min(attempt3, SLOWER_LIMITS.length) - 1]);
+>     } finally {
+>       slot2.release();
+>     }
+>     if (outcome3.ok) break;
+>     console.warn(`[tunnel-host] dispatch failed tunnel=${tunnelId} reason=${outcome3.reason}${outcome3.detail ? `_${outcome3.detail}` : ""} dest=${logWord(dest)} attempt=${attempt3}/${attempts} ms=${Date.now() - started}`);
+>     if (!deviceFailed(outcome3) || signal.aborted) break;
+907557d907627
+<     console.warn(`[tunnel-host] dispatch failed tunnel=${tunnelId} reason=${outcome3.reason}`);
+907566c907636,907638
+<   const { headers, contentType } = buildHostModeResponseHeaders(upstream.headers ?? {}, {
+---
+>   const elsewhere = isPageVisit(c, ["document", "iframe"]) && redirectToOtherPort(upstream, targetOrigin, otherPorts);
+>   if (elsewhere) return movedPage(c, elsewhere);
+>   const { headers, contentType } = buildHostModeResponseHeaders(nameFileType(upstream.headers ?? {}, dest), {

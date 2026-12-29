@@ -235,6 +235,7 @@ export function otherPortPairs(
 }
 
 const PAGE_FILE_DESTS: ReadonlySet<string> = new Set(['style', 'script', 'image', 'font']);
+const PAGE_DESTS: ReadonlySet<string> = new Set(['document', 'iframe', 'frame']);
 /** Requests at once for a device that failed one, then for one that failed again. */
 const SLOWER_LIMITS = [2, 1] as const;
 
@@ -371,7 +372,8 @@ tunnelHostRoutes.all('*', async (c) => {
         bodyB64,
       }, { mayKeepConnection: true });
       // Before the slot is handed on, so that the next one already waits its turn.
-      if (deviceFailed(outcome)) slowDownDevice(device, SLOWER_LIMITS[Math.min(attempt, SLOWER_LIMITS.length) - 1]!);
+      // Not for a page's own background calls: some are left unanswered on purpose, by a device that keeps up well.
+      if (deviceFailed(outcome) && (PAGE_FILE_DESTS.has(dest) || PAGE_DESTS.has(dest))) slowDownDevice(device, SLOWER_LIMITS[Math.min(attempt, SLOWER_LIMITS.length) - 1]!);
     } finally {
       slot.release();
     }

@@ -320,11 +320,6 @@ export type TunnelDispatchOutcome =
   | { ok: false; status: 502 | 504; message: string; detail?: string;
       reason: 'timeout' | 'tls_cert_untrusted' | 'agent_error' | 'malformed_response' | 'tunnel_closed' };
 
-/**
- * Allowlist lookup + http_request dispatch + error mapping. Callers MUST obtain
- * `session` from `runTunnelRequestGates` (which enforces ownership, status and
- * policy) and must never cast an arbitrary row into `ReachableTunnel`.
- */
 /** What went wrong at the device, for the log: never the agent's own text, which names the path. */
 function failureDetail(error: string): string {
   for (const [pattern, detail] of [
@@ -334,6 +329,11 @@ function failureDetail(error: string): string {
   return 'other';
 }
 
+/**
+ * Allowlist lookup + http_request dispatch + error mapping. Callers MUST obtain
+ * `session` from `runTunnelRequestGates` (which enforces ownership, status and
+ * policy) and must never cast an arbitrary row into `ReachableTunnel`.
+ */
 export async function dispatchTunnelHttpRequest(
   tunnelId: string,
   session: ReachableTunnel,

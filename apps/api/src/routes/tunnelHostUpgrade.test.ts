@@ -376,6 +376,22 @@ describe('a device with a small web server', () => {
     expect(mocks.http).toHaveBeenCalledTimes(8);
   });
 
+  it('is not slowed down because a background call of its page had no answer', async () => {
+    mocks.http.mockResolvedValue({ status: 'failed', error: 'Client.Timeout exceeded' });
+    expect((await get('/events', 'empty')).status).toBe(504);
+    let now = 0;
+    let most = 0;
+    mocks.http.mockImplementation(async () => {
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise((resolve) => { setTimeout(resolve, 10); });
+      now -= 1;
+      return file();
+    });
+    await Promise.all(Array.from({ length: 12 }, (_, i) => get(`/${i}.js`, 'script')));
+    expect(most).toBe(6);
+  });
+
   it('is not asked again for anything but the files of a page', async () => {
     mocks.http.mockResolvedValue({ status: 'failed', error: 'Client.Timeout exceeded' });
     expect((await get('/reboot.cgi', 'empty')).status).toBe(504);
