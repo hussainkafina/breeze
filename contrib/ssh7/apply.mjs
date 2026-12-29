@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const SSH6 = 'e73b24d7e41eb28712e06d08b9d1ffab75f111a3a30ce33e139f96bf65a662f0';
-const SSH7 = 'e5a7cff7b90ee24679f379d610deceebca93133b2d5c928e11dc0a5e4d1647c9';
+const SSH7 = 'd7da82cf0651650dafbc5c9dfa930246fc27cd033d4f5a5fa8a78dcf9972ebdc';
 const target = process.argv[2];
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 

@@ -778,10 +778,10 @@ const commandResultSchema = baseCommandResultSchema.extend({
 });
 
 // A Network Proxy answer carries a device file in `stdout`. The agent repeats it
-// in `result`, which nothing reads.
+// in `result`, which nothing reads, and leaves it out when the request failed.
 export const tunnelHttpResultSchema = commandResultSchema.extend({
   stdout: z.string().max(TUNNEL_HTTP_RESULT_MAX_CHARS).optional(),
-  result: z.unknown().transform(() => undefined),
+  result: z.unknown().transform(() => undefined).optional(),
 });
 
 type AgentCommandResult = z.infer<typeof commandResultSchema>;

@@ -48,6 +48,10 @@
 >     slowed = /* @__PURE__ */ new Map();
 >     MAX_SLOWED = 1e3;
 >     SLOWED_MS = 12 * 60 * 6e4;
+708879c708902
+<       result: import_zod384.z.unknown().transform(() => void 0)
+---
+>       result: import_zod384.z.unknown().transform(() => void 0).optional()
 907420a907444,907465
 > function isPageVisit(c, dests = ["document"]) {
 >   return c.req.method === "GET" && dests.includes(c.req.header("sec-fetch-dest")?.trim().toLowerCase() ?? "");

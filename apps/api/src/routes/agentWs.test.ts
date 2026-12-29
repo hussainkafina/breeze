@@ -5705,6 +5705,17 @@ describe('Network Proxy answers above the general result cap', () => {
     expect((await waiting).stdout?.length).toBe(stdout.length);
   });
 
+  it('tells the waiting request at once that the device failed', async () => {
+    const { handlers, ws } = await connectedAgent('agent-proxy', agent);
+    const id = 'http-req-0b6f0c7e-3d2a-4f5b-9e1c-8a7d6c5b4a39-2c7a1d8f-4e3b-4a6c-8f2d-9b8e7d6c5b4a';
+    const waiting = sendCommandToAgentAwaitResult('agent-proxy', { id, type: 'http_request', payload: {} }, 1_000);
+    // As the Go agent sends it: no `result`.
+    await handlers.onMessage({ data: JSON.stringify({
+      type: 'command_result', commandId: id, status: 'failed', exitCode: 0, error: 'connect: connection refused',
+    }) } as any, ws as any);
+    expect(await waiting).toMatchObject({ status: 'failed', error: 'connect: connection refused' });
+  });
+
   it('keeps the general cap for every other command', async () => {
     const { handlers, ws } = await connectedAgent('agent-proxy', agent);
     vi.spyOn(console, 'error').mockImplementation(() => {});
