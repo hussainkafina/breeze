@@ -25,8 +25,11 @@ const IDLE_MS = 60_000;
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 /** The agent's or deviceStream.ts's reason, which says nothing about the device. */
 const AGENT_BUSY = /tunnel limit|did not answer|not connected/;
-/** After this many answers that close the connection, the device gains nothing from this. */
-const MAX_CLOSING_ANSWERS = 2;
+/** Judged only after this many: a device may close a connection now and then and still gain a lot. */
+const ENOUGH_TO_JUDGE = 6;
+/** Files kept here so that the device only has to say "not changed", which it is asked every time. */
+const MAX_SAVED_BYTES = 64 * 1024 * 1024;
+const SAVED_TYPES = /^(?:text\/(?:css|javascript)|application\/(?:x-)?javascript|font\/|application\/(?:x-)?font|image\/)/i;
 
 export interface DeviceHttpTarget extends DeviceStreamTarget {
   tunnelId: string;
@@ -43,7 +46,11 @@ export function keepsConnectionsOpen(orgId: string, raw = process.env.TUNNEL_KEE
 }
 
 class KeptConnections extends https.Agent {
-  closingAnswers = 0;
+  private closingAnswers = 0;
+  private failures = 0;
+  private lastFailure = '';
+  /** What the device itself has shown to accept at once. */
+  private accepts = MAX_KEPT_PER_AGENT;
   /** Set once this device is better served by `http_request`. */
   unsuitable = false;
   private limit = 1;
@@ -51,7 +58,7 @@ class KeptConnections extends https.Agent {
   readonly cancels = new Set<(reason: 'closed') => void>();
   readonly secured = new WeakSet<object>();
   /** For the log line at the end: whether this helped the device. */
-  readonly served = { requests: 0, connections: 0, slowestConnectMs: 0 };
+  readonly served = { requests: 0, connections: 0, slowestConnectMs: 0, notChanged: 0 };
   private readonly open = new Set<Duplex>();
 
   constructor(readonly target: DeviceHttpTarget) {
@@ -90,16 +97,47 @@ class KeptConnections extends https.Agent {
     return Object.values(this.freeSockets).flatMap((sockets) => sockets ?? []);
   }
 
-  allow(count: number): void {
+  allow(share: number): void {
+    const count = Math.min(share, this.accepts);
     this.limit = count;
     // Requests that already wait still need one; it is ended after them.
     this.maxSockets = Math.max(1, count);
     for (const socket of this.idle().slice(0, Math.max(0, this.open.size - count))) socket.destroy();
   }
 
-  giveUp(): void {
+  private giveUp(): void {
     this.unsuitable = true;
     this.allow(0);
+  }
+
+  /** The device ends the connection after this answer: no gain when it does so most of the time. */
+  answerCloses(): void {
+    this.closingAnswers += 1;
+    if (this.served.requests >= ENOUGH_TO_JUDGE && this.closingAnswers * 2 > this.served.requests) this.giveUp();
+  }
+
+  /**
+   * A new connection failed. While others work, the device probably accepts no
+   * more than those, so it is asked for fewer; true: ask again over them.
+   */
+  connectionFailed(socket: object | undefined, error: Error): boolean {
+    this.failures += 1;
+    this.lastFailure = error.message;
+    const others = [...this.open].filter((one) => one !== socket && !one.destroyed).length;
+    if (others === 0 || (this.failures >= ENOUGH_TO_JUDGE && this.failures * 2 > this.served.requests)) {
+      this.giveUp();
+      return false;
+    }
+    this.accepts = Math.min(this.accepts, others);
+    this.allow(this.limit);
+    return true;
+  }
+
+  summary(): string {
+    const { requests, connections, slowestConnectMs, notChanged } = this.served;
+    return `requests=${requests} connections=${connections} slowest_connect_ms=${slowestConnectMs} not_changed=${notChanged} `
+      + `closing=${this.closingAnswers} failed=${this.failures} at_once=${this.accepts} given_up=${this.unsuitable}`
+      + (this.lastFailure ? ` last_failure=${JSON.stringify(this.lastFailure.slice(0, 120))}` : '');
   }
 
   end(): void {
@@ -118,10 +156,9 @@ function release(key: string): void {
   if (!entry) return;
   kept.delete(key);
   clearTimeout(entry.timer);
-  const { target, served, unsuitable } = entry.connections;
+  const { target } = entry.connections;
+  console.log(`[device-http] tunnel=${target.tunnelId} port=${target.targetPort} ${entry.connections.summary()}`);
   entry.connections.end();
-  console.log(`[device-http] tunnel=${target.tunnelId} port=${target.targetPort} requests=${served.requests} connections=${served.connections} `
-    + `slowest_connect_ms=${served.slowestConnectMs} given_up=${unsuitable}`);
   shareAgent(target.agentId);
 }
 
@@ -171,10 +208,68 @@ function collectHeaders(raw: string[]): Record<string, string[]> {
   return headers;
 }
 
+const headerOf = (headers: Record<string, string[]>, name: string) =>
+  Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1].join(', ');
+
+/** Oldest first. */
+const saved = new Map<string, DeviceHttpResponse>();
+let savedBytes = 0;
+
+function forget(key: string): void {
+  savedBytes -= saved.get(key)?.bodyB64.length ?? 0;
+  saved.delete(key);
+}
+
+/** Only scripts, styles, fonts and pictures that the device lets others keep and can say "not changed" about. */
+function save(key: string, response: DeviceHttpResponse): void {
+  forget(key);
+  const { headers, bodyB64 } = response;
+  const vary = headerOf(headers, 'vary');
+  if (response.status !== 200 || response.truncated || headerOf(headers, 'set-cookie')
+    || !SAVED_TYPES.test(headerOf(headers, 'content-type') ?? '')
+    || !(headerOf(headers, 'etag') ?? headerOf(headers, 'last-modified'))
+    || /no-store|private/i.test(headerOf(headers, 'cache-control') ?? '')
+    || (vary && vary.trim().toLowerCase() !== 'accept-encoding')) return;
+  saved.set(key, response);
+  savedBytes += bodyB64.length;
+  for (const oldest of saved.keys()) {
+    if (savedBytes <= MAX_SAVED_BYTES) break;
+    forget(oldest);
+  }
+}
+
 /** Null: use `http_request` for this one. */
-export function requestOverKeptConnection(
+export async function requestOverKeptConnection(
   target: DeviceHttpTarget, request: DeviceHttpRequest, timeoutMs: number,
 ): Promise<DeviceHttpOutcome | null> {
+  const mayBeSaved = request.method === 'GET' && request.body.length === 0
+    && !Object.keys(request.headers).some((name) => /^(?:if-.*|range|authorization)$/i.test(name));
+  if (!mayBeSaved) return send(target, request, timeoutMs);
+
+  const key = JSON.stringify([target.agentId, target.targetHost, target.targetPort, target.skipTlsVerify, request.path,
+    headerOf(request.headers, 'accept-encoding')]);
+  const file = saved.get(key);
+  const conditions: Record<string, string[]> = {};
+  const etag = file && headerOf(file.headers, 'etag');
+  const modified = file && headerOf(file.headers, 'last-modified');
+  if (etag) conditions['if-none-match'] = [etag];
+  if (modified) conditions['if-modified-since'] = [modified];
+  const outcome = await send(target, { ...request, headers: { ...request.headers, ...conditions } }, timeoutMs);
+  if (!outcome?.ok) return outcome;
+  if (!file || outcome.response.status !== 304) {
+    save(key, outcome.response);
+    return outcome;
+  }
+  // Used again: now the newest.
+  if (saved.get(key) === file) { saved.delete(key); saved.set(key, file); }
+  const cookies = outcome.response.headers['Set-Cookie'];
+  return { ok: true, response: { ...file, headers: { ...file.headers, ...(cookies ? { 'Set-Cookie': cookies } : {}) } } };
+}
+
+function send(
+  target: DeviceHttpTarget, request: DeviceHttpRequest, timeoutMs: number, again = true,
+): Promise<DeviceHttpOutcome | null> {
+  const started = Date.now();
   const connections = connectionsFor(target);
   if (!connections) return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -189,12 +284,20 @@ export function requestOverKeptConnection(
     };
     const repeatable = request.method === 'GET' || request.method === 'HEAD';
     const failed = (error: Error) => {
+      // Also the hang-up after a timeout, which says nothing about new connections.
+      if (settled) return;
       if (connections.closed) { settle({ ok: false, reason: 'closed' }); return; }
       const secured = socket !== undefined && connections.secured.has(socket);
       // No TLS connection, or an answer this client cannot read: the agent's own client is the better one.
       if (!secured || repeatable) {
-        if (!req.reusedSocket && !AGENT_BUSY.test(error.message)) connections.giveUp();
-        settle(null);
+        const othersWork = !req.reusedSocket && !AGENT_BUSY.test(error.message) && connections.connectionFailed(socket, error);
+        if (othersWork && again) {
+          clearTimeout(timer);
+          connections.cancels.delete(cancel);
+          void send(target, request, Math.max(1, timeoutMs - (Date.now() - started)), false).then(settle);
+        } else {
+          settle(null);
+        }
       } else {
         settle({ ok: false, reason: 'failed' });
       }
@@ -224,6 +327,7 @@ export function requestOverKeptConnection(
       const chunks: Buffer[] = [];
       let size = 0;
       connections.served.requests += 1;
+      if (res.statusCode === 304) connections.served.notChanged += 1;
       const finish = (truncated: boolean) => settle({
         ok: true,
         response: {
@@ -231,7 +335,7 @@ export function requestOverKeptConnection(
           bodyB64: Buffer.concat(chunks).subarray(0, MAX_BODY_BYTES).toString('base64'), truncated,
         },
       });
-      if (!req.shouldKeepAlive && ++connections.closingAnswers >= MAX_CLOSING_ANSWERS) connections.giveUp();
+      if (!req.shouldKeepAlive) connections.answerCloses();
       res.on('data', (chunk: Buffer) => {
         chunks.push(chunk);
         size += chunk.length;

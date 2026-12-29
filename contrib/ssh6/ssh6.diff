@@ -1,0 +1,911 @@
+130537c130537
+<     const forget = () => {
+---
+>     const forget2 = () => {
+130540,130541c130540,130541
+<     worker55.on("exit", forget);
+<     worker55.on("error", forget);
+---
+>     worker55.on("exit", forget2);
+>     worker55.on("error", forget2);
+149250,149251c149250,149251
+< function protectedResourcesNarrowed(saved, next) {
+<   if (!saved) return false;
+---
+> function protectedResourcesNarrowed(saved2, next) {
+>   if (!saved2) return false;
+149254c149254
+<     return (saved[key18] ?? []).some((entry4) => !kept2.has(entry4));
+---
+>     return (saved2[key18] ?? []).some((entry4) => !kept2.has(entry4));
+149270,149276c149270,149276
+< function scriptLaneWidening(saved, body2) {
+<   const tierWidened = riskTierRank(body2.maxUnattendedRiskTier) > riskTierRank(saved.maxUnattendedRiskTier);
+<   const classesWidened = body2.unattendedAllowedClasses.some((cl) => !saved.unattendedAllowedClasses.includes(cl));
+<   const rateWidened = body2.maxUnattendedPerHour > saved.maxUnattendedPerHour;
+<   const protectedResourcesEmptied = !protectedResourcesEmpty(saved.protectedResources) && protectedResourcesEmpty(body2.protectedResources);
+<   const protectedWidened = protectedResourcesNarrowed(saved.protectedResources, body2.protectedResources);
+<   const proposingWidened = body2.proposingEnabled && !saved.proposingEnabled;
+---
+> function scriptLaneWidening(saved2, body2) {
+>   const tierWidened = riskTierRank(body2.maxUnattendedRiskTier) > riskTierRank(saved2.maxUnattendedRiskTier);
+>   const classesWidened = body2.unattendedAllowedClasses.some((cl) => !saved2.unattendedAllowedClasses.includes(cl));
+>   const rateWidened = body2.maxUnattendedPerHour > saved2.maxUnattendedPerHour;
+>   const protectedResourcesEmptied = !protectedResourcesEmpty(saved2.protectedResources) && protectedResourcesEmpty(body2.protectedResources);
+>   const protectedWidened = protectedResourcesNarrowed(saved2.protectedResources, body2.protectedResources);
+>   const proposingWidened = body2.proposingEnabled && !saved2.proposingEnabled;
+149289,149290c149289,149290
+< function scriptLaneWideningGrantResource(orgId2, saved, body2) {
+<   const widening = scriptLaneWidening(saved, body2);
+---
+> function scriptLaneWideningGrantResource(orgId2, saved2, body2) {
+>   const widening = scriptLaneWidening(saved2, body2);
+149294c149294
+<   const { partnerId: partnerId2, allowed: allowed2, saved, body: body2 } = input2;
+---
+>   const { partnerId: partnerId2, allowed: allowed2, saved: saved2, body: body2 } = input2;
+149296c149296
+<   if (!saved?.unattendedAllowed) {
+---
+>   if (!saved2?.unattendedAllowed) {
+149299c149299
+<   const widening = scriptLaneWidening(saved, body2);
+---
+>   const widening = scriptLaneWidening(saved2, body2);
+253816c253816
+<   const saved = entering.some((id7) => id7.toLowerCase() === savedId);
+---
+>   const saved2 = entering.some((id7) => id7.toLowerCase() === savedId);
+253819c253819
+<   if (saved) parts2.push(` This update moves the group into review. ${ENTER_REVIEW_TEXT}.`);
+---
+>   if (saved2) parts2.push(` This update moves the group into review. ${ENTER_REVIEW_TEXT}.`);
+291454,291455c291454,291455
+<   const send4 = (maxTokens) => sendWithLimitField(grant, call2, windowKey2, maxTokens, sendWith);
+<   const firstSent = await send4(plan2.maxTokens);
+---
+>   const send5 = (maxTokens) => sendWithLimitField(grant, call2, windowKey2, maxTokens, sendWith);
+>   const firstSent = await send5(plan2.maxTokens);
+291472c291472
+<     const retrySent = await send4(next.maxTokens);
+---
+>     const retrySent = await send5(next.maxTokens);
+326459,326461c326459,326461
+<   const saved = upsertRecoveryReadiness(row2, orgId2);
+<   await persistRecoveryReadinessToDb(saved);
+<   return saved;
+---
+>   const saved2 = upsertRecoveryReadiness(row2, orgId2);
+>   await persistRecoveryReadinessToDb(saved2);
+>   return saved2;
+338070c338070
+< async function answerSaveFailure(orgId2, save2, groupVisible) {
+---
+> async function answerSaveFailure(orgId2, save3, groupVisible) {
+338072c338072
+<     return await save2();
+---
+>     return await save3();
+338149c338149
+<   const saved = await answerSaveFailure(group.orgId, () => withDbTransactionIfHeld(async () => {
+---
+>   const saved2 = await answerSaveFailure(group.orgId, () => withDbTransactionIfHeld(async () => {
+338179,338184c338179,338184
+<   if (saved && "ok" in saved) return saved;
+<   if (!saved) return refused3(500, { error: "Failed to update group" });
+<   auditEndedAdmissions(saved.endedAdmissions, "group_site_change");
+<   auditAppliedReviewChanges(saved.reviewChanges, options.review?.actor);
+<   for (const change of saved.reviewChanges) schedulePeripheralReconcileForGroupStanding(change.groupId, "group_review_changed");
+<   await Promise.all(saved.prunedDeviceIds.map(
+---
+>   if (saved2 && "ok" in saved2) return saved2;
+>   if (!saved2) return refused3(500, { error: "Failed to update group" });
+>   auditEndedAdmissions(saved2.endedAdmissions, "group_site_change");
+>   auditAppliedReviewChanges(saved2.reviewChanges, options.review?.actor);
+>   for (const change of saved2.reviewChanges) schedulePeripheralReconcileForGroupStanding(change.groupId, "group_review_changed");
+>   await Promise.all(saved2.prunedDeviceIds.map(
+338189c338189
+<   return { ok: true, group: saved.updated, reviewChanges: saved.reviewChanges };
+---
+>   return { ok: true, group: saved2.updated, reviewChanges: saved2.reviewChanges };
+338385c338385
+<   let saved;
+---
+>   let saved2;
+338387c338387
+<     saved = await withDbTransactionIfHeld(async () => {
+---
+>     saved2 = await withDbTransactionIfHeld(async () => {
+338414c338414
+<   const updated = saved.updated;
+---
+>   const updated = saved2.updated;
+338420,338421c338420,338421
+<   auditAppliedReviewChanges(saved.reviewChanges, review?.actor);
+<   for (const change of saved.reviewChanges) schedulePeripheralReconcileForGroupStanding(change.groupId, "group_review_changed");
+---
+>   auditAppliedReviewChanges(saved2.reviewChanges, review?.actor);
+>   for (const change of saved2.reviewChanges) schedulePeripheralReconcileForGroupStanding(change.groupId, "group_review_changed");
+364726c364726
+<     const [saved] = await db.insert(autopaySetupAttempts).values({
+---
+>     const [saved2] = await db.insert(autopaySetupAttempts).values({
+364739c364739
+<     return { attempt: saved, displaced: displaced2 };
+---
+>     return { attempt: saved2, displaced: displaced2 };
+364761,364762c364761,364762
+<     const [saved] = await db.update(autopaySetupAttempts).set({ stripeCustomerId: customerId }).where((0, import_drizzle_orm634.eq)(autopaySetupAttempts.id, attempt3.id)).returning();
+<     return { attempt: saved, displaced };
+---
+>     const [saved2] = await db.update(autopaySetupAttempts).set({ stripeCustomerId: customerId }).where((0, import_drizzle_orm634.eq)(autopaySetupAttempts.id, attempt3.id)).returning();
+>     return { attempt: saved2, displaced };
+369554c369554
+<     const [saved] = existing6 ? await db.update(orgPaymentMethods).set(values).where((0, import_drizzle_orm649.eq)(orgPaymentMethods.id, existing6.id)).returning() : await db.insert(orgPaymentMethods).values(values).returning();
+---
+>     const [saved2] = existing6 ? await db.update(orgPaymentMethods).set(values).where((0, import_drizzle_orm649.eq)(orgPaymentMethods.id, existing6.id)).returning() : await db.insert(orgPaymentMethods).values(values).returning();
+369559c369559
+<       paymentMethodId: saved.id,
+---
+>       paymentMethodId: saved2.id,
+369576c369576
+<     const sameAccount = method2.type === "us_bank_account" && replaced.some((old) => old.id === saved.id || old.type === "us_bank_account" && !!old.bankLast4 && old.bankLast4 === method2.us_bank_account?.last4 && old.bankName === (method2.us_bank_account?.bank_name ?? null));
+---
+>     const sameAccount = method2.type === "us_bank_account" && replaced.some((old) => old.id === saved2.id || old.type === "us_bank_account" && !!old.bankLast4 && old.bankLast4 === method2.us_bank_account?.last4 && old.bankName === (method2.us_bank_account?.bank_name ?? null));
+369585,369586c369585,369586
+<     const updated = replaced.some((old) => old.id !== saved.id);
+<     const previous = keepWorking ? working : replaced.find((old) => old.id !== saved.id) ?? null;
+---
+>     const updated = replaced.some((old) => old.id !== saved2.id);
+>     const previous = keepWorking ? working : replaced.find((old) => old.id !== saved2.id) ?? null;
+369588c369588
+<     const sameMethod = !!previous && previous.type === saved.type && (saved.type === "card" ? previous.cardBrand === saved.cardBrand && previous.cardLast4 === saved.cardLast4 && previous.cardExpMonth === saved.cardExpMonth && previous.cardExpYear === saved.cardExpYear : !!saved.bankLast4 && previous.bankName === saved.bankName && previous.bankLast4 === saved.bankLast4);
+---
+>     const sameMethod = !!previous && previous.type === saved2.type && (saved2.type === "card" ? previous.cardBrand === saved2.cardBrand && previous.cardLast4 === saved2.cardLast4 && previous.cardExpMonth === saved2.cardExpMonth && previous.cardExpYear === saved2.cardExpYear : !!saved2.bankLast4 && previous.bankName === saved2.bankName && previous.bankLast4 === saved2.bankLast4);
+369674c369674
+<       (0, import_drizzle_orm649.ne)(orgPaymentMethods.id, saved.id)
+---
+>       (0, import_drizzle_orm649.ne)(orgPaymentMethods.id, saved2.id)
+369676c369676
+<     for (const old of [...replaced, ...superseded]) if (old.id !== saved.id) runAfterDbContextExit("autopay.detachReplaced", () => detachPaymentMethodPostCommit(attempt3.partnerId, old.id));
+---
+>     for (const old of [...replaced, ...superseded]) if (old.id !== saved2.id) runAfterDbContextExit("autopay.detachReplaced", () => detachPaymentMethodPostCommit(attempt3.partnerId, old.id));
+384194,384195c384194,384195
+<   const { billingAddressCountry: _country, settings: _settings, ...saved } = row2;
+<   return { ...saved, ...partnerPageSizeWire(row2) };
+---
+>   const { billingAddressCountry: _country, settings: _settings, ...saved2 } = row2;
+>   return { ...saved2, ...partnerPageSizeWire(row2) };
+392392c392392
+<         const saved = await createOrgDeviceGroup({
+---
+>         const saved2 = await createOrgDeviceGroup({
+392401,392402c392401,392402
+<         if (!saved.ok) return JSON.stringify(saved.refusal.body);
+<         return JSON.stringify({ success: true, groupId: saved.group.id, name: saved.group.name, deviceCount: saved.deviceCount });
+---
+>         if (!saved2.ok) return JSON.stringify(saved2.refusal.body);
+>         return JSON.stringify({ success: true, groupId: saved2.group.id, name: saved2.group.name, deviceCount: saved2.deviceCount });
+392422c392422
+<         const saved = await updateOrgDeviceGroup({ ...existing6, orgId: existing6.orgId }, {
+---
+>         const saved2 = await updateOrgDeviceGroup({ ...existing6, orgId: existing6.orgId }, {
+392445c392445
+<         if (!saved.ok) return JSON.stringify(assistantReviewRefusal(saved.refusal.body));
+---
+>         if (!saved2.ok) return JSON.stringify(assistantReviewRefusal(saved2.refusal.body));
+392449,392450c392449,392450
+<           deviceCount: saved.deviceCount,
+<           ...enteredReviewNote(saved.reviewChanges)
+---
+>           deviceCount: saved2.deviceCount,
+>           ...enteredReviewNote(saved2.reviewChanges)
+463985c463985
+<             const saved = await db.insert(oauthRefreshTokens).values({
+---
+>             const saved2 = await db.insert(oauthRefreshTokens).values({
+464002c464002
+<             if (saved.length !== 1) {
+---
+>             if (saved2.length !== 1) {
+514761,514762c514761,514762
+<   const saved = link ? await updateFeatureLink(link.id, { inlineSettings: settings }, policyId, void 0, tx) : await addFeatureLink(policyId, "monitors", null, settings, void 0, tx);
+<   if (!saved) throw new Error(`monitor_link_missing: ${policyId}`);
+---
+>   const saved2 = link ? await updateFeatureLink(link.id, { inlineSettings: settings }, policyId, void 0, tx) : await addFeatureLink(policyId, "monitors", null, settings, void 0, tx);
+>   if (!saved2) throw new Error(`monitor_link_missing: ${policyId}`);
+532111c532111
+<           const saved = await createChecklistTemplateFromTicket(
+---
+>           const saved2 = await createChecklistTemplateFromTicket(
+532120c532120
+<           return JSON.stringify(saved);
+---
+>           return JSON.stringify(saved2);
+585612c585612
+<     const [saved] = await db.insert(pamOrgConfig).values({
+---
+>     const [saved2] = await db.insert(pamOrgConfig).values({
+585624c585624
+<     auditToolWrite(auth, { orgId: org.orgId, action: "pam.config.update", resourceType: "pam_org_config", resourceId: saved?.id, details: { defaultUnmatchedVerdict: verdict2 } });
+---
+>     auditToolWrite(auth, { orgId: org.orgId, action: "pam.config.update", resourceType: "pam_org_config", resourceId: saved2?.id, details: { defaultUnmatchedVerdict: verdict2 } });
+599483c599483
+<     const [saved2] = await db.insert(auditRetentionPolicies).values({ orgId: orgId2, retentionDays }).onConflictDoUpdate({
+---
+>     const [saved3] = await db.insert(auditRetentionPolicies).values({ orgId: orgId2, retentionDays }).onConflictDoUpdate({
+599492c599492
+<     return toPolicy(orgId2, saved2);
+---
+>     return toPolicy(orgId2, saved3);
+599499c599499
+<   const [saved] = await db.insert(auditRetentionPolicies).values(retentionDays >= MAX_RETENTION_DAYS ? { orgId: orgId2, retentionDays } : {
+---
+>   const [saved2] = await db.insert(auditRetentionPolicies).values(retentionDays >= MAX_RETENTION_DAYS ? { orgId: orgId2, retentionDays } : {
+599523c599523
+<   const row2 = saved;
+---
+>   const row2 = saved2;
+615934c615934
+<   const saved = saveFontState(doc3);
+---
+>   const saved2 = saveFontState(doc3);
+615940c615940
+<     restoreFontState(doc3, saved);
+---
+>     restoreFontState(doc3, saved2);
+615946c615946
+<   const saved = saveFontState(doc3);
+---
+>   const saved2 = saveFontState(doc3);
+615950c615950
+<     restoreFontState(doc3, saved);
+---
+>     restoreFontState(doc3, saved2);
+616009c616009
+< function restoreFontState(doc3, saved) {
+---
+> function restoreFontState(doc3, saved2) {
+616011,616012c616011,616012
+<   d2._font = saved._font;
+<   d2._fontSize = saved._fontSize;
+---
+>   d2._font = saved2._font;
+>   d2._fontSize = saved2._fontSize;
+616072c616072
+<   const saved = saveFontState(doc3);
+---
+>   const saved2 = saveFontState(doc3);
+616085c616085
+<     restoreFontState(doc3, saved);
+---
+>     restoreFontState(doc3, saved2);
+616191c616191
+<   const saved = saveFontState(doc3);
+---
+>   const saved2 = saveFontState(doc3);
+616196c616196
+<     restoreFontState(doc3, saved);
+---
+>     restoreFontState(doc3, saved2);
+616225c616225
+<   const saved = saveFontState(doc3);
+---
+>   const saved2 = saveFontState(doc3);
+616236c616236
+<     restoreFontState(doc3, saved);
+---
+>     restoreFontState(doc3, saved2);
+616371c616371
+< function restoreFontState2(doc3, saved) {
+---
+> function restoreFontState2(doc3, saved2) {
+616373,616374c616373,616374
+<   d2._font = saved._font;
+<   d2._fontSize = saved._fontSize;
+---
+>   d2._font = saved2._font;
+>   d2._fontSize = saved2._fontSize;
+616414c616414
+<   const saved = saveFontState2(doc3);
+---
+>   const saved2 = saveFontState2(doc3);
+616430c616430
+<     restoreFontState2(doc3, saved);
+---
+>     restoreFontState2(doc3, saved2);
+646525,646526c646525,646526
+<       const saved = { ...result8, reviewPath: `/flows/${result8.flow.id}` };
+<       return unversionedUpdate ? { ...saved, warning: EXPECTED_VERSION_WARNING } : saved;
+---
+>       const saved2 = { ...result8, reviewPath: `/flows/${result8.flow.id}` };
+>       return unversionedUpdate ? { ...saved2, warning: EXPECTED_VERSION_WARNING } : saved2;
+648107c648107
+<     const saved = await rememberForGrant(ceiling2, {
+---
+>     const saved2 = await rememberForGrant(ceiling2, {
+648116c648116
+<     const result8 = `Remembered as unconfirmed (ID: ${saved.id}). The owner can confirm or retract it on the Wisp memory page.`;
+---
+>     const result8 = `Remembered as unconfirmed (ID: ${saved2.id}). The owner can confirm or retract it on the Wisp memory page.`;
+648119c648119
+<       ...saved.contentRedacted ? saved.redactedFields : []
+---
+>       ...saved2.contentRedacted ? saved2.redactedFields : []
+680100a680101,680107
+> function isDeviceStreamFrame(frame3, agentId) {
+>   if (!(frame3 instanceof ArrayBuffer) && !Buffer.isBuffer(frame3)) return false;
+>   const bytes2 = Buffer.isBuffer(frame3) ? frame3 : Buffer.from(frame3);
+>   if (bytes2.length <= 37 || bytes2[0] !== 3) return false;
+>   const id7 = bytes2.toString("latin1", 1, 37);
+>   return (deviceStreams.get(id7)?.agentId ?? endedStreams.get(id7)) === agentId;
+> }
+680103c680110
+<   if (stream?.agentId !== agentId) return false;
+---
+>   if (stream?.agentId !== agentId) return endedStreams.get(id7) === agentId;
+680115c680122
+< var import_node_crypto241, import_node_stream10, AGENT_STREAM_LIMIT, MAX_PIECE_BYTES, ANSWER_TIMEOUT_MS, MAX_UNREAD_BYTES, CLOSE_GRACE_MS, deviceStreams, DeviceStream;
+---
+> var import_node_crypto241, import_node_stream10, AGENT_STREAM_LIMIT, MAX_PIECE_BYTES, ANSWER_TIMEOUT_MS, MAX_UNREAD_BYTES, CLOSE_GRACE_MS, PIECES_AT_ONCE, PIECES_PER_SECOND, ENDED_MS, deviceStreams, endedStreams, DeviceStream;
+680125a680133,680135
+>     PIECES_AT_ONCE = 6e3;
+>     PIECES_PER_SECOND = 3e3;
+>     ENDED_MS = 6e4;
+680126a680137
+>     endedStreams = /* @__PURE__ */ new Map();
+680138a680150
+>       pieces = { left: PIECES_AT_ONCE, at: Date.now() };
+680168a680181,680182
+>         endedStreams.set(this.id, this.agentId);
+>         setTimeout(() => endedStreams.delete(this.id), ENDED_MS).unref();
+680181a680196,680202
+>         const now2 = Date.now();
+>         const left = Math.min(PIECES_AT_ONCE, this.pieces.left + (now2 - this.pieces.at) * PIECES_PER_SECOND / 1e3);
+>         this.pieces = { left: left - 1, at: now2 };
+>         if (left < 1) {
+>           this.destroy(new Error("the agent sends too many pieces"));
+>           return;
+>         }
+680220c680241,680242
+<   const { target: target2, served: served2, unsuitable } = entry4.connections;
+---
+>   const { target: target2 } = entry4.connections;
+>   console.log(`[device-http] tunnel=${target2.tunnelId} port=${target2.targetPort} ${entry4.connections.summary()}`);
+680222d680243
+<   console.log(`[device-http] tunnel=${target2.tunnelId} port=${target2.targetPort} requests=${served2.requests} connections=${served2.connections} slowest_connect_ms=${served2.slowestConnectMs} given_up=${unsuitable}`);
+680258c680279,680326
+< function requestOverKeptConnection(target2, request2, timeoutMs) {
+---
+> function forget(key18) {
+>   savedBytes -= saved.get(key18)?.bodyB64.length ?? 0;
+>   saved.delete(key18);
+> }
+> function save(key18, response3) {
+>   forget(key18);
+>   const { headers, bodyB64 } = response3;
+>   const vary = headerOf2(headers, "vary");
+>   if (response3.status !== 200 || response3.truncated || headerOf2(headers, "set-cookie") || !SAVED_TYPES.test(headerOf2(headers, "content-type") ?? "") || !(headerOf2(headers, "etag") ?? headerOf2(headers, "last-modified")) || /no-store|private/i.test(headerOf2(headers, "cache-control") ?? "") || vary && vary.trim().toLowerCase() !== "accept-encoding") return;
+>   saved.set(key18, response3);
+>   savedBytes += bodyB64.length;
+>   for (const oldest of saved.keys()) {
+>     if (savedBytes <= MAX_SAVED_BYTES) break;
+>     forget(oldest);
+>   }
+> }
+> async function requestOverKeptConnection(target2, request2, timeoutMs) {
+>   const mayBeSaved = request2.method === "GET" && request2.body.length === 0 && !Object.keys(request2.headers).some((name) => /^(?:if-.*|range|authorization)$/i.test(name));
+>   if (!mayBeSaved) return send4(target2, request2, timeoutMs);
+>   const key18 = JSON.stringify([
+>     target2.agentId,
+>     target2.targetHost,
+>     target2.targetPort,
+>     target2.skipTlsVerify,
+>     request2.path,
+>     headerOf2(request2.headers, "accept-encoding")
+>   ]);
+>   const file = saved.get(key18);
+>   const conditions = {};
+>   const etag = file && headerOf2(file.headers, "etag");
+>   const modified = file && headerOf2(file.headers, "last-modified");
+>   if (etag) conditions["if-none-match"] = [etag];
+>   if (modified) conditions["if-modified-since"] = [modified];
+>   const outcome3 = await send4(target2, { ...request2, headers: { ...request2.headers, ...conditions } }, timeoutMs);
+>   if (!outcome3?.ok) return outcome3;
+>   if (!file || outcome3.response.status !== 304) {
+>     save(key18, outcome3.response);
+>     return outcome3;
+>   }
+>   if (saved.get(key18) === file) {
+>     saved.delete(key18);
+>     saved.set(key18, file);
+>   }
+>   const cookies = outcome3.response.headers["Set-Cookie"];
+>   return { ok: true, response: { ...file, headers: { ...file.headers, ...cookies ? { "Set-Cookie": cookies } : {} } } };
+> }
+> function send4(target2, request2, timeoutMs, again = true) {
+>   const started = Date.now();
+680272a680341
+>       if (settled4) return;
+680279,680280c680348,680355
+<         if (!req.reusedSocket && !AGENT_BUSY.test(error2.message)) connections.giveUp();
+<         settle4(null);
+---
+>         const othersWork = !req.reusedSocket && !AGENT_BUSY.test(error2.message) && connections.connectionFailed(socket, error2);
+>         if (othersWork && again) {
+>           clearTimeout(timer17);
+>           connections.cancels.delete(cancel3);
+>           void send4(target2, request2, Math.max(1, timeoutMs - (Date.now() - started)), false).then(settle4);
+>         } else {
+>           settle4(null);
+>         }
+680317a680393
+>       if (res.statusCode === 304) connections.served.notChanged += 1;
+680327c680403
+<       if (!req.shouldKeepAlive && ++connections.closingAnswers >= MAX_CLOSING_ANSWERS) connections.giveUp();
+---
+>       if (!req.shouldKeepAlive) connections.answerCloses();
+680342c680418
+< var import_node_https, import_node_net14, import_node_tls, MAX_KEPT_PER_AGENT, IDLE_MS, MAX_BODY_BYTES2, AGENT_BUSY, MAX_CLOSING_ANSWERS, KeptConnections, kept, canonicalName;
+---
+> var import_node_https, import_node_net14, import_node_tls, MAX_KEPT_PER_AGENT, IDLE_MS, MAX_BODY_BYTES2, AGENT_BUSY, ENOUGH_TO_JUDGE, MAX_SAVED_BYTES, SAVED_TYPES, KeptConnections, kept, canonicalName, headerOf2, saved, savedBytes;
+680354c680430,680432
+<     MAX_CLOSING_ANSWERS = 2;
+---
+>     ENOUGH_TO_JUDGE = 6;
+>     MAX_SAVED_BYTES = 64 * 1024 * 1024;
+>     SAVED_TYPES = /^(?:text\/(?:css|javascript)|application\/(?:x-)?javascript|font\/|application\/(?:x-)?font|image\/)/i;
+680361a680440,680443
+>       failures = 0;
+>       lastFailure = "";
+>       /** What the device itself has shown to accept at once. */
+>       accepts = MAX_KEPT_PER_AGENT;
+680369c680451
+<       served = { requests: 0, connections: 0, slowestConnectMs: 0 };
+---
+>       served = { requests: 0, connections: 0, slowestConnectMs: 0, notChanged: 0 };
+680404c680486,680487
+<       allow(count61) {
+---
+>       allow(share) {
+>         const count61 = Math.min(share, this.accepts);
+680412a680496,680520
+>       /** The device ends the connection after this answer: no gain when it does so most of the time. */
+>       answerCloses() {
+>         this.closingAnswers += 1;
+>         if (this.served.requests >= ENOUGH_TO_JUDGE && this.closingAnswers * 2 > this.served.requests) this.giveUp();
+>       }
+>       /**
+>        * A new connection failed. While others work, the device probably accepts no
+>        * more than those, so it is asked for fewer; true: ask again over them.
+>        */
+>       connectionFailed(socket, error2) {
+>         this.failures += 1;
+>         this.lastFailure = error2.message;
+>         const others = [...this.open].filter((one) => one !== socket && !one.destroyed).length;
+>         if (others === 0 || this.failures >= ENOUGH_TO_JUDGE && this.failures * 2 > this.served.requests) {
+>           this.giveUp();
+>           return false;
+>         }
+>         this.accepts = Math.min(this.accepts, others);
+>         this.allow(this.limit);
+>         return true;
+>       }
+>       summary() {
+>         const { requests, connections, slowestConnectMs, notChanged } = this.served;
+>         return `requests=${requests} connections=${connections} slowest_connect_ms=${slowestConnectMs} not_changed=${notChanged} closing=${this.closingAnswers} failed=${this.failures} at_once=${this.accepts} given_up=${this.unsuitable}` + (this.lastFailure ? ` last_failure=${JSON.stringify(this.lastFailure.slice(0, 120))}` : "");
+>       }
+680421a680530,680532
+>     headerOf2 = (headers, name) => Object.entries(headers).find(([key18]) => key18.toLowerCase() === name)?.[1].join(", ");
+>     saved = /* @__PURE__ */ new Map();
+>     savedBytes = 0;
+707155c707266
+<         const budgetVerdict = checkAgentWsMessageBudget(ws, agentId, Date.now(), budgetKind);
+---
+>         const budgetVerdict = isDeviceStreamFrame(event.data, agentId) ? "allow" : checkAgentWsMessageBudget(ws, agentId, Date.now(), budgetKind);
+728324c728435
+<   const [saved] = await db.insert(tdSynnexSftpIntegrations).values(values).onConflictDoUpdate({
+---
+>   const [saved2] = await db.insert(tdSynnexSftpIntegrations).values(values).onConflictDoUpdate({
+728334c728445
+<   return maskConfig3(saved);
+---
+>   return maskConfig3(saved2);
+728383c728494
+<   const [saved] = await db.update(tdSynnexSftpIntegrations).set({ settings, updatedAt: /* @__PURE__ */ new Date() }).where((0, import_drizzle_orm1793.and)(
+---
+>   const [saved2] = await db.update(tdSynnexSftpIntegrations).set({ settings, updatedAt: /* @__PURE__ */ new Date() }).where((0, import_drizzle_orm1793.and)(
+728388c728499
+<   if (!saved) {
+---
+>   if (!saved2) {
+728394c728505
+<   return { status: maskConfig3(saved), previousFingerprint: pinned2?.fingerprint ?? null };
+---
+>   return { status: maskConfig3(saved2), previousFingerprint: pinned2?.fingerprint ?? null };
+731782c731893
+< async function save(id7, journal, error2 = null) {
+---
+> async function save2(id7, journal, error2 = null) {
+731796c731907
+<     await save(id7, journal, "Original accounting destination is unavailable. Disconnect to abandon this bookkeeping; do not send it to another company.");
+---
+>     await save2(id7, journal, "Original accounting destination is unavailable. Disconnect to abandon this bookkeeping; do not send it to another company.");
+731880c731991
+<   await save(id7, journal);
+---
+>   await save2(id7, journal);
+731933c732044
+<           await save(id7, journal);
+---
+>           await save2(id7, journal);
+731960c732071
+<         await save(id7, journal);
+---
+>         await save2(id7, journal);
+731986c732097
+<           await save(id7, journal, entry4.error);
+---
+>           await save2(id7, journal, entry4.error);
+742507c742618
+<   async function send4(request2, defaultMaxBytes) {
+---
+>   async function send5(request2, defaultMaxBytes) {
+742562c742673
+<       const response3 = await send4(request2, SOURCE_JSON_MAX_BYTES);
+---
+>       const response3 = await send5(request2, SOURCE_JSON_MAX_BYTES);
+742571c742682
+<       const response3 = await send4(request2, SOURCE_FILE_MAX_BYTES);
+---
+>       const response3 = await send5(request2, SOURCE_FILE_MAX_BYTES);
+811994c812105
+<     let send4 = "not_attempted";
+---
+>     let send5 = "not_attempted";
+812011c812122
+<         send4 = handedOff ? "sent" : "failed";
+---
+>         send5 = handedOff ? "sent" : "failed";
+812019c812130
+<         send4 = "failed";
+---
+>         send5 = "failed";
+812026c812137
+<         send: send4
+---
+>         send: send5
+830975c831086
+<     const send4 = async () => {
+---
+>     const send5 = async () => {
+831026c831137
+<           if (await send4()) {
+---
+>           if (await send5()) {
+831035c831146
+<         if (await send4()) {
+---
+>         if (await send5()) {
+845206c845317
+<     const send4 = () => request2(host2, url, {
+---
+>     const send5 = () => request2(host2, url, {
+845211c845322
+<     let res = await send4();
+---
+>     let res = await send5();
+845217c845328
+<       res = await send4();
+---
+>       res = await send5();
+927945c928056
+<   const saved = await withDbAccessContext(agentOrgDbContext(agent), async () => {
+---
+>   const saved2 = await withDbAccessContext(agentOrgDbContext(agent), async () => {
+927963c928074
+<   if (!saved) {
+---
+>   if (!saved2) {
+927966c928077
+<   const { device, priorHw } = saved;
+---
+>   const { device, priorHw } = saved2;
+944585c944696
+<     const saved = await createOrgDeviceGroup({
+---
+>     const saved2 = await createOrgDeviceGroup({
+944594,944595c944705,944706
+<     if (!saved.ok) return c.json(saved.refusal.body, saved.refusal.status);
+<     const group = saved.group;
+---
+>     if (!saved2.ok) return c.json(saved2.refusal.body, saved2.refusal.status);
+>     const group = saved2.group;
+959334c959445
+<     const [saved] = await db.insert(pamOrgConfig).values({
+---
+>     const [saved2] = await db.insert(pamOrgConfig).values({
+959352c959463
+<       resourceId: saved?.id ?? resolvedOrg.orgId,
+---
+>       resourceId: saved2?.id ?? resolvedOrg.orgId,
+959355c959466
+<     return c.json({ success: true, config: saved });
+---
+>     return c.json({ success: true, config: saved2 });
+969202c969313
+<       const save2 = async () => {
+---
+>       const save3 = async () => {
+969224c969335
+<       return c.json(saveRequesterContact ? await withDbTransaction(save2) : await save2(), 201);
+---
+>       return c.json(saveRequesterContact ? await withDbTransaction(save3) : await save3(), 201);
+969465c969576
+<       const save2 = async () => {
+---
+>       const save3 = async () => {
+969488c969599
+<       return c.json(saveRequesterContact ? await withDbTransaction(save2) : await save2());
+---
+>       return c.json(saveRequesterContact ? await withDbTransaction(save3) : await save3());
+984265c984376
+<       const saved = await getAutopayMethod(db, org.id);
+---
+>       const saved2 = await getAutopayMethod(db, org.id);
+984283,984292c984394,984403
+<         method: saved ? {
+<           type: saved.type,
+<           cardBrand: saved.cardBrand,
+<           cardFunding: saved.cardFunding,
+<           cardLast4: saved.cardLast4,
+<           cardExpMonth: saved.cardExpMonth,
+<           cardExpYear: saved.cardExpYear,
+<           bankName: saved.bankName,
+<           bankLast4: saved.bankLast4,
+<           status: saved.status
+---
+>         method: saved2 ? {
+>           type: saved2.type,
+>           cardBrand: saved2.cardBrand,
+>           cardFunding: saved2.cardFunding,
+>           cardLast4: saved2.cardLast4,
+>           cardExpMonth: saved2.cardExpMonth,
+>           cardExpYear: saved2.cardExpYear,
+>           bankName: saved2.bankName,
+>           bankLast4: saved2.bankLast4,
+>           status: saved2.status
+984725c984836
+<     const saved = await getAutopayMethod(db, identity5.orgId);
+---
+>     const saved2 = await getAutopayMethod(db, identity5.orgId);
+984731c984842
+<         methodLabel: saved ? formatPaymentMethod(saved) : null,
+---
+>         methodLabel: saved2 ? formatPaymentMethod(saved2) : null,
+998635c998746
+<   const [evidence, saved] = await Promise.all([
+---
+>   const [evidence, saved2] = await Promise.all([
+998639c998750
+<   const taken = new Set(saved.map((r) => r.sourceKey).filter((k) => !!k));
+---
+>   const taken = new Set(saved2.map((r) => r.sourceKey).filter((k) => !!k));
+998919c999030
+< async function deliver3(purpose, requestId, send4) {
+---
+> async function deliver3(purpose, requestId, send5) {
+998925c999036
+<     await send4();
+---
+>     await send5();
+999661,999662c999772,999773
+<   const saved = await savePartnerTemplate({ partnerId: resolved.partnerId, expectedRevision, patch, actorUserId: auth.user.id, actor: auth });
+<   if (!saved.ok) return c.json({ error: TEMPLATE_REVISION_MISMATCH_MESSAGE, code: "REVISION_MISMATCH" }, 409);
+---
+>   const saved2 = await savePartnerTemplate({ partnerId: resolved.partnerId, expectedRevision, patch, actorUserId: auth.user.id, actor: auth });
+>   if (!saved2.ok) return c.json({ error: TEMPLATE_REVISION_MISMATCH_MESSAGE, code: "REVISION_MISMATCH" }, 409);
+999670c999781
+<     details: { partnerId: resolved.partnerId, fields: Object.keys(patch), revision: saved.revision }
+---
+>     details: { partnerId: resolved.partnerId, fields: Object.keys(patch), revision: saved2.revision }
+999672c999783
+<   return c.json({ data: { template: saved.settings, revision: saved.revision } });
+---
+>   return c.json({ data: { template: saved2.settings, revision: saved2.revision } });
+1006631c1006742
+<     const [saved] = await db.update(backupSnapshots).set({
+---
+>     const [saved2] = await db.update(backupSnapshots).set({
+1006638c1006749
+<     if (!saved) {
+---
+>     if (!saved2) {
+1006645,1006646c1006756,1006757
+<       resourceId: saved.id,
+<       resourceName: saved.label ?? saved.snapshotId,
+---
+>       resourceId: saved2.id,
+>       resourceName: saved2.label ?? saved2.snapshotId,
+1006648c1006759
+<         snapshotIds: [saved.id],
+---
+>         snapshotIds: [saved2.id],
+1006653c1006764
+<         after: toProtectionState(saved)
+---
+>         after: toProtectionState(saved2)
+1006656c1006767
+<     return c.json(await snapshotResponseWithBlockers(orgId2, saved));
+---
+>     return c.json(await snapshotResponseWithBlockers(orgId2, saved2));
+1021583,1021584c1021694,1021695
+<         const saved = await getSavedLogSearchQuery(auth, savedQueryId);
+<         if (!saved) {
+---
+>         const saved2 = await getSavedLogSearchQuery(auth, savedQueryId);
+>         if (!saved2) {
+1021587c1021698
+<         filters = mergeSavedLogSearchFilters(saved.filters, inlineFilters);
+---
+>         filters = mergeSavedLogSearchFilters(saved2.filters, inlineFilters);
+1064026,1064028c1064137,1064139
+<       const [saved] = await db.insert(topologyNodePositions).values({ ...ctx.scope, layoutId: layout.id, ...p, positionSource: "user", revision: 1n, updatedBy: ctx.auth.user.id }).onConflictDoUpdate({ target: [topologyNodePositions.layoutId, topologyNodePositions.nodeId], set: { x: p.x, y: p.y, pinned: p.pinned, positionSource: "user", revision: import_drizzle_orm2084.sql`${topologyNodePositions.revision}+1`, updatedBy: ctx.auth.user.id, deletedAt: null, updatedAt: /* @__PURE__ */ new Date() } }).returning();
+<       if (!saved) throw missingTopologyEntity();
+<       accepted2.push({ nodeId: p.nodeId, x: p.x, y: p.y, pinned: p.pinned, source: "user", rowRevision: saved.revision.toString() });
+---
+>       const [saved2] = await db.insert(topologyNodePositions).values({ ...ctx.scope, layoutId: layout.id, ...p, positionSource: "user", revision: 1n, updatedBy: ctx.auth.user.id }).onConflictDoUpdate({ target: [topologyNodePositions.layoutId, topologyNodePositions.nodeId], set: { x: p.x, y: p.y, pinned: p.pinned, positionSource: "user", revision: import_drizzle_orm2084.sql`${topologyNodePositions.revision}+1`, updatedBy: ctx.auth.user.id, deletedAt: null, updatedAt: /* @__PURE__ */ new Date() } }).returning();
+>       if (!saved2) throw missingTopologyEntity();
+>       accepted2.push({ nodeId: p.nodeId, x: p.x, y: p.y, pinned: p.pinned, source: "user", rowRevision: saved2.revision.toString() });
+1073949c1074060
+<     const saved = await inRequestDb(async () => {
+---
+>     const saved2 = await inRequestDb(async () => {
+1073985c1074096
+<     if (!saved) {
+---
+>     if (!saved2) {
+1091158c1091269
+<       const saved2 = await createPartnerDeviceGroup(auth, {
+---
+>       const saved3 = await createPartnerDeviceGroup(auth, {
+1091164,1091165c1091275,1091276
+<       if (!saved2.ok) return refusalResponse3(c, saved2.refusal);
+<       const group2 = saved2.group;
+---
+>       if (!saved3.ok) return refusalResponse3(c, saved3.refusal);
+>       const group2 = saved3.group;
+1091195c1091306
+<     const saved = await createOrgDeviceGroup({
+---
+>     const saved2 = await createOrgDeviceGroup({
+1091216,1091217c1091327,1091328
+<     if (!saved.ok) return refusalResponse3(c, saved.refusal);
+<     const { group, addedDeviceIds } = saved;
+---
+>     if (!saved2.ok) return refusalResponse3(c, saved2.refusal);
+>     const { group, addedDeviceIds } = saved2;
+1091247c1091358
+<     return c.json({ data: mapGroupRow(group, auth, saved.deviceCount, redactPartnerGroup(group, auth)) }, 201);
+---
+>     return c.json({ data: mapGroupRow(group, auth, saved2.deviceCount, redactPartnerGroup(group, auth)) }, 201);
+1091291c1091402
+<       const saved2 = await updatePartnerDeviceGroup(auth, group, {
+---
+>       const saved3 = await updatePartnerDeviceGroup(auth, group, {
+1091296,1091297c1091407,1091408
+<       if (!saved2.ok) return refusalResponse3(c, saved2.refusal);
+<       const updated2 = saved2.group;
+---
+>       if (!saved3.ok) return refusalResponse3(c, saved3.refusal);
+>       const updated2 = saved3.group;
+1091302c1091413
+<     const saved = await updateOrgDeviceGroup(orgGroup, {
+---
+>     const saved2 = await updateOrgDeviceGroup(orgGroup, {
+1091329,1091330c1091440,1091441
+<     if (!saved.ok) return refusalResponse3(c, saved.refusal);
+<     const updated = saved.group;
+---
+>     if (!saved2.ok) return refusalResponse3(c, saved2.refusal);
+>     const updated = saved2.group;
+1091341c1091452
+<     return c.json({ data: mapGroupRow(updated, auth, saved.deviceCount, redactPartnerGroup(updated, auth), void 0, void 0, await executionFor([updated], auth, perms)) });
+---
+>     return c.json({ data: mapGroupRow(updated, auth, saved2.deviceCount, redactPartnerGroup(updated, auth), void 0, void 0, await executionFor([updated], auth, perms)) });
+1094529,1094530c1094640,1094641
+<     const saved = await getFilterWithAccess(id7, auth);
+<     if (!saved) {
+---
+>     const saved2 = await getFilterWithAccess(id7, auth);
+>     if (!saved2) {
+1094533,1094534c1094644,1094645
+<     let filter = saved;
+<     if (isConverted(saved)) {
+---
+>     let filter = saved2;
+>     if (isConverted(saved2)) {
+1100995c1101106
+<         const [saved] = existing6 ? await db.update(aiScriptPolicies).set({ mcpUnattendedProposalMaxRisk: next, updatedAt: /* @__PURE__ */ new Date() }).where((0, import_drizzle_orm2205.and)(
+---
+>         const [saved2] = existing6 ? await db.update(aiScriptPolicies).set({ mcpUnattendedProposalMaxRisk: next, updatedAt: /* @__PURE__ */ new Date() }).where((0, import_drizzle_orm2205.and)(
+1100999c1101110
+<         if (!saved) return void 0;
+---
+>         if (!saved2) return void 0;
+1101011c1101122
+<           resourceId: saved.id,
+---
+>           resourceId: saved2.id,
+1101016c1101127
+<         return saved;
+---
+>         return saved2;
+1123165c1123276
+<     const saved = await writeOrActiveIndexConflict("s1_integrations_partner_active_idx", async () => {
+---
+>     const saved2 = await writeOrActiveIndexConflict("s1_integrations_partner_active_idx", async () => {
+1123208c1123319
+<     if (saved === "denied") {
+---
+>     if (saved2 === "denied") {
+1123211c1123322
+<     if (saved === "conflict") {
+---
+>     if (saved2 === "conflict") {
+1123214c1123325
+<     const [integration] = saved;
+---
+>     const [integration] = saved2;
+1124413c1124524
+<     const saved = await writeOrActiveIndexConflict("huntress_integrations_partner_active_idx", () => existing6 ? db.update(huntressIntegrations).set(payload2).where((0, import_drizzle_orm2302.and)((0, import_drizzle_orm2302.eq)(huntressIntegrations.id, existing6.id), (0, import_drizzle_orm2302.eq)(huntressIntegrations.isActive, true))).returning(returningColumns) : reconnectTarget ? db.update(huntressIntegrations).set({ ...payload2, lastSyncStatus: null, lastSyncError: null }).where((0, import_drizzle_orm2302.and)(
+---
+>     const saved2 = await writeOrActiveIndexConflict("huntress_integrations_partner_active_idx", () => existing6 ? db.update(huntressIntegrations).set(payload2).where((0, import_drizzle_orm2302.and)((0, import_drizzle_orm2302.eq)(huntressIntegrations.id, existing6.id), (0, import_drizzle_orm2302.eq)(huntressIntegrations.isActive, true))).returning(returningColumns) : reconnectTarget ? db.update(huntressIntegrations).set({ ...payload2, lastSyncStatus: null, lastSyncError: null }).where((0, import_drizzle_orm2302.and)(
+1124422c1124533
+<     if (saved === "conflict") {
+---
+>     if (saved2 === "conflict") {
+1124425c1124536
+<     const [integration] = saved;
+---
+>     const [integration] = saved2;
+1143733c1143844
+<       const saved = await saveDraftFlow(auth, {
+---
+>       const saved2 = await saveDraftFlow(auth, {
+1143740c1143851
+<       if (!saved.saved) {
+---
+>       if (!saved2.saved) {
+1143744,1143745c1143855,1143856
+<           reason: saved.error ?? null,
+<           ...saved.validation ? { validation: saved.validation } : {}
+---
+>           reason: saved2.error ?? null,
+>           ...saved2.validation ? { validation: saved2.validation } : {}
+1143754c1143865
+<           flowId: saved.flow.id,
+---
+>           flowId: saved2.flow.id,
+1143759c1143870
+<           documentDigest: flowDocumentDigest(saved.flow.definition),
+---
+>           documentDigest: flowDocumentDigest(saved2.flow.definition),
+1144177c1144288
+<         const saved = await saveDraftFlow(auth, {
+---
+>         const saved2 = await saveDraftFlow(auth, {
+1144183c1144294
+<         if (!saved.saved) {
+---
+>         if (!saved2.saved) {
+1144187,1144188c1144298,1144299
+<             reason: saved.error ?? null,
+<             ...saved.validation ? { validation: saved.validation } : {}
+---
+>             reason: saved2.error ?? null,
+>             ...saved2.validation ? { validation: saved2.validation } : {}
+1144191c1144302
+<         expectedVersion = saved.flow.definitionVersion;
+---
+>         expectedVersion = saved2.flow.definitionVersion;

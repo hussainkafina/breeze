@@ -9467,6 +9467,39 @@ describe('message-rate budget — terminal-state exemption and drop signalling',
     expect(errorFrames).toHaveLength(0);
   });
 
+  it('passes on every piece of a large device page, whatever the GENERAL budget, and only for a stream opened on that agent', async () => {
+    const { checkAgentWsMessageBudget } = await import('../services/agentWsMessageBudget');
+    const { DeviceStream, settleDeviceStreamCommand } = await import('../services/deviceStream');
+    const preValidatedAgent = { deviceId: 'device-budget-5', agentId: 'agent-test', siteId: 'site-test', installIncarnation: 1, orgId: 'org-budget-5', partnerId: 'partner-budget-5' };
+    const { handlers, ws } = await connectedAgent('agent-budget-5', preValidatedAgent);
+    vi.setSystemTime(Date.now());
+    const stream = new DeviceStream({
+      agentId: 'agent-budget-5', targetHost: '10.0.0.1', targetPort: 443, allowlistRules: [],
+      sendToAgent: (agentId, command) => { queueMicrotask(() => settleDeviceStreamCommand(command.id, agentId)); return true; },
+    });
+    stream.on('error', () => undefined);
+    const other = new DeviceStream({ agentId: 'another-agent', targetHost: '10.0.0.1', targetPort: 443, allowlistRules: [], sendToAgent: () => true });
+    other.on('error', () => undefined);
+    const piece = (id: string) => ({ data: Buffer.concat([Buffer.from([0x03]), Buffer.from(id), Buffer.alloc(1_400, 1)]) }) as never;
+    let received = 0;
+    stream.on('data', (data: Buffer) => { received += data.length; });
+    for (let i = 0; i < 3_000; i += 1) await handlers.onMessage(piece(stream.id), ws as never);
+    stream.resume();
+    await vi.waitFor(() => expect(received).toBe(3_000 * 1_400));
+    expect(checkAgentWsMessageBudget(ws as never, 'agent-budget-5')).toBe('allow');
+
+    // Pieces that were on their way when the stream ended do not count as abuse either.
+    stream.destroy();
+    await vi.waitFor(() => expect(stream.closed).toBe(true));
+    for (let i = 0; i < 1_000; i += 1) await handlers.onMessage(piece(stream.id), ws as never);
+    expect(ws.close).not.toHaveBeenCalled();
+    expect(received).toBe(3_000 * 1_400);
+
+    for (let i = 0; i < 300; i += 1) await handlers.onMessage(piece(other.id), ws as never);
+    expect(checkAgentWsMessageBudget(ws as never, 'agent-budget-5')).toBe('drop');
+    other.destroy();
+  });
+
   it('logs at error level and sends an error frame when the TERMINAL budget itself is exhausted', async () => {
     const { checkAgentWsMessageBudget } = await import('../services/agentWsMessageBudget');
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

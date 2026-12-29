@@ -18,6 +18,14 @@ const ANSWER_TIMEOUT_MS = 15_000;
 const MAX_UNREAD_BYTES = 32 * 1024 * 1024;
 /** The agent's close notice may overtake the last data. */
 const CLOSE_GRACE_MS = 500;
+/**
+ * Pieces per stream. Their own allowance: the agent's general one (300 at once,
+ * 60 a second) drops parts of any large file, which breaks the TLS connection.
+ */
+const PIECES_AT_ONCE = 6_000;
+const PIECES_PER_SECOND = 3_000;
+/** Pieces of a stream that has ended may still be on their way for this long. */
+const ENDED_MS = 60_000;
 
 export interface DeviceStreamTarget {
   agentId: string;
@@ -28,10 +36,13 @@ export interface DeviceStreamTarget {
 }
 
 const deviceStreams = new Map<string, DeviceStream>();
+/** Stream id to its agent, for ENDED_MS after the end. */
+const endedStreams = new Map<string, string>();
 
 export class DeviceStream extends Duplex {
   readonly id = randomUUID();
   private sequence = 0;
+  private pieces = { left: PIECES_AT_ONCE, at: Date.now() };
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
   private waiting: { commandId: string; settle: (error?: Error) => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
@@ -68,6 +79,8 @@ export class DeviceStream extends Duplex {
 
   override _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
     deviceStreams.delete(this.id);
+    endedStreams.set(this.id, this.agentId);
+    setTimeout(() => endedStreams.delete(this.id), ENDED_MS).unref();
     clearTimeout(this.closeTimer);
     const { waiting } = this;
     this.waiting = null;
@@ -80,6 +93,11 @@ export class DeviceStream extends Duplex {
 
   receive(data: Uint8Array): void {
     if (this.destroyed || this.readableEnded) return;
+    const now = Date.now();
+    const left = Math.min(PIECES_AT_ONCE, this.pieces.left + (now - this.pieces.at) * PIECES_PER_SECOND / 1000);
+    this.pieces = { left: left - 1, at: now };
+    // Never leave a piece out: what follows would be garbage.
+    if (left < 1) { this.destroy(new Error('the agent sends too many pieces')); return; }
     this.push(Buffer.from(data));
     if (this.readableLength > MAX_UNREAD_BYTES) this.destroy(new Error('the browser does not keep up'));
   }
@@ -112,10 +130,19 @@ export function countDeviceStreams(agentId: string, kept: boolean): number {
   return [...deviceStreams.values()].filter((stream) => stream.agentId === agentId && stream.kept === kept).length;
 }
 
+/** Whether a frame from an agent belongs to a stream this server opened on that agent, or did until just now. */
+export function isDeviceStreamFrame(frame: unknown, agentId: string): boolean {
+  if (!(frame instanceof ArrayBuffer) && !Buffer.isBuffer(frame)) return false;
+  const bytes = Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
+  if (bytes.length <= 37 || bytes[0] !== 0x03) return false;
+  const id = bytes.toString('latin1', 1, 37);
+  return (deviceStreams.get(id)?.agentId ?? endedStreams.get(id)) === agentId;
+}
+
 /** Bytes from an agent; false when they belong to no stream of that agent. */
 export function receiveDeviceStreamData(id: string, agentId: string, data: Uint8Array): boolean {
   const stream = deviceStreams.get(id);
-  if (stream?.agentId !== agentId) return false;
+  if (stream?.agentId !== agentId) return endedStreams.get(id) === agentId;
   stream.receive(data);
   return true;
 }

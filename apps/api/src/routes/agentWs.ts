@@ -123,7 +123,7 @@ import {
 import { getActiveTrustKeyset } from '../services/manifestSigning';
 import { ERROR_CODES, nextAgentUpdateAttempt } from '@breeze/shared';
 import { resolvePendingAgentCommand } from '../services/agentCommandAwait';
-import { receiveDeviceStreamData, settleDeviceStreamCommand } from '../services/deviceStream';
+import { isDeviceStreamFrame, receiveDeviceStreamData, settleDeviceStreamCommand } from '../services/deviceStream';
 import { isTunnelHttpCommandId, TUNNEL_HTTP_RESULT_MAX_CHARS } from '../services/tunnelHttpCommandId';
 import {
   reconcileSoftwareInstallResult,
@@ -3851,7 +3851,10 @@ function buildAgentWsHandlers(agentId: string, preValidatedAgent: AgentDbContext
         const rawFrameText = typeof event.data === 'string' ? event.data : null;
         const terminalMessageType = rawFrameText ? sniffTerminalMessageType(rawFrameText) : null;
         const budgetKind = terminalMessageType ?? 'general';
-        const budgetVerdict = checkAgentWsMessageBudget(ws, agentId, Date.now(), budgetKind);
+        // A device page asked for these bytes; services/deviceStream.ts limits them itself.
+        const budgetVerdict = isDeviceStreamFrame(event.data, agentId)
+          ? 'allow'
+          : checkAgentWsMessageBudget(ws, agentId, Date.now(), budgetKind);
         if (budgetVerdict === 'close') {
           if (terminalMessageType) {
             // Sustained abuse dressed up as terminal-status frames is still
