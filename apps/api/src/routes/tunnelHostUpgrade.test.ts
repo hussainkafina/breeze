@@ -323,6 +323,23 @@ describe('pages on an extra port', () => {
     expect(mocks.http).not.toHaveBeenCalled();
   });
 
+  it('name the port when the device moves its page to one this session does not reach', async () => {
+    const answer = (location: string) => mocks.http.mockResolvedValue({ status: 'completed', stdout: JSON.stringify({
+      status: 302, headers: { Location: [location] }, bodyB64: '',
+    }) });
+    const visit = (dest = 'iframe') => page('/', { port: null, headers: { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': dest } });
+    answer('https://192.168.1.50:8443/login');
+    const moved = await visit();
+    expect(moved.status).toBe(200);
+    expect(moved.headers.get('location')).toBeNull();
+    expect(await moved.text()).toContain('port <b>8443</b>');
+    expect((await visit('empty')).status).toBe(302);
+    for (const location of ['/login', 'http://192.168.1.50:443/login', `http://192.168.1.50:${consolePort}/`, 'https://other.test/']) {
+      answer(location);
+      expect((await visit()).status).toBe(302);
+    }
+  });
+
   it('do not exist for a port that is not listed', async () => {
     expect((await page('/', { port: 3999 })).status).toBe(404);
   });

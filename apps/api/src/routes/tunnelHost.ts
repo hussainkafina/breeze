@@ -125,8 +125,35 @@ function authFailed(c: Context): Response {
   return c.text('Unauthorized', 401);
 }
 
-function isPageVisit(c: Context): boolean {
-  return c.req.method === 'GET' && c.req.header('sec-fetch-dest')?.trim().toLowerCase() === 'document';
+function isPageVisit(c: Context, dests = ['document']): boolean {
+  return c.req.method === 'GET' && dests.includes(c.req.header('sec-fetch-dest')?.trim().toLowerCase() ?? '');
+}
+
+/**
+ * The port a device sends its page to when that is another port of the same
+ * device which this session does not reach, typically 80 to 443. The browser
+ * would follow it to the device's private address and wait there for nothing.
+ */
+function redirectToOtherPort(
+  upstream: { status?: number; headers?: Record<string, string[]> }, targetOrigin: string, otherPorts: readonly OriginPair[],
+): string | null {
+  if (!upstream.status || upstream.status < 300 || upstream.status > 399) return null;
+  const location = Object.entries(upstream.headers ?? {}).find(([name]) => name.toLowerCase() === 'location')?.[1][0];
+  if (!location || !URL.canParse(location, targetOrigin)) return null;
+  const to = new URL(location, targetOrigin);
+  const device = new URL(targetOrigin);
+  if (!/^https?:$/.test(to.protocol) || to.hostname !== device.hostname || to.origin === device.origin) return null;
+  if (otherPorts.some((pair) => new URL(pair.device).origin === to.origin)) return null;
+  const port = to.port || (to.protocol === 'https:' ? '443' : '80');
+  return port === (device.port || (device.protocol === 'https:' ? '443' : '80')) ? null : port;
+}
+
+function movedPage(c: Context, port: string): Response {
+  recordTunnelHttpOutcome('host', 'proxied');
+  return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open port ${port}</title></head>`
+    + '<body style="background:#fff;color:#111;font-family:sans-serif;padding:2em">'
+    + `<h1>This device uses port ${port} for its web page</h1>`
+    + `<p>Go back in Breeze and open the device on port <b>${port}</b>. If that port is not listed, it has to be allowed for this device first.</p></body></html>`);
 }
 
 /**
@@ -136,7 +163,8 @@ function isPageVisit(c: Context): boolean {
  */
 function signInAgainPage(c: Context): Response {
   recordTunnelHttpOutcome('host', 'auth_failed');
-  return c.html('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open this device in a new tab</title></head><body>'
+  return c.html('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open this device in a new tab</title></head>'
+    + '<body style="background:#fff;color:#111;font-family:sans-serif;padding:2em">'
     + '<h1>Open this device in a new tab first</h1>'
     + '<p>This window has no Breeze login for the device. Windows opened from the page inside Breeze do not get one, and a login ends after 5 minutes without use.</p>'
     + '<ol><li>Close this window and go back to Breeze.</li><li>Click <b>Open In New Tab</b> above the device page.</li>'
@@ -325,6 +353,8 @@ tunnelHostRoutes.all('*', async (c) => {
     console.warn(`[tunnel-host] dispatch failed tunnel=${tunnelId} reason=unservable_status status=${String(upstream.status).slice(0, 16)}`);
     return c.text('Malformed upstream response', 502);
   }
+  const elsewhere = isPageVisit(c, ['document', 'iframe']) && redirectToOtherPort(upstream, targetOrigin, otherPorts);
+  if (elsewhere) return movedPage(c, elsewhere);
   const { headers, contentType } = buildHostModeResponseHeaders(upstream.headers ?? {}, {
     context: auth.context, targetOrigin, frameAncestor: config.frameAncestor, otherPorts,
   });
