@@ -16,7 +16,7 @@ import { randomBytes } from 'node:crypto';
 import { consumeWsTicket } from '../services/remoteSessionAuth';
 import { getTrustedClientIp } from '../services/clientIp';
 import { isTunnelOriginEnabledForOrg } from '../services/tunnelOriginOptIn';
-import { acquireTunnelHttpSlot, checkTunnelHttpRate } from '../services/tunnelHttpBudget';
+import { acquireTunnelHttpSlot, checkTunnelHttpRate, slowDownDevice } from '../services/tunnelHttpBudget';
 import { recordTunnelHttpOutcome } from '../services/tunnelHttpMetrics';
 import { withHostModeBaseHeaders } from '../services/tunnelHostBaseHeaders';
 import { captureException } from '../services/sentry';
@@ -234,6 +234,30 @@ export function otherPortPairs(
   }));
 }
 
+const PAGE_FILE_DESTS: ReadonlySet<string> = new Set(['style', 'script', 'image', 'font']);
+/** Requests at once for a device that failed one, then for one that failed again. */
+const SLOWER_LIMITS = [2, 1] as const;
+
+function deviceFailed(outcome: TunnelDispatchOutcome): boolean {
+  return !outcome.ok && (outcome.reason === 'timeout' || outcome.reason === 'agent_error');
+}
+
+/** The browser's word for what it asked for, fit for a log line. */
+const logWord = (word: string) => (/^[a-z]{1,20}$/.test(word) ? word : 'unknown');
+
+/**
+ * Small web servers send stylesheets and scripts without saying what they are.
+ * A browser on the site copes; here `nosniff` makes it refuse them. The
+ * browser asked for it as one, and it stays on the device's own origin.
+ */
+function nameFileType(headers: Record<string, string[]>, dest: string): Record<string, string[]> {
+  const type = dest === 'style' ? 'text/css' : dest === 'script' ? 'text/javascript' : null;
+  const name = Object.keys(headers).find((key) => key.toLowerCase() === 'content-type');
+  const sent = name ? headers[name]![0]?.split(';')[0]!.trim().toLowerCase() : '';
+  if (!type || (sent && !['text/plain', 'application/octet-stream'].includes(sent))) return headers;
+  return { ...headers, [name ?? 'content-type']: [type] };
+}
+
 // Statuses a fetch Response can carry; 1xx (incl. 101 upgrades) is not proxied.
 function isServableStatus(status: unknown): status is number {
   return typeof status === 'number' && Number.isInteger(status) && status >= 200 && status <= 599;
@@ -290,7 +314,8 @@ tunnelHostRoutes.all('*', async (c) => {
   const targetOrigin = deviceTargetOrigin(session);
   const otherPorts = otherPortPairs(config, tunnelId, extraPort, gate.session);
 
-  const budgetKeys = { userId: auth.userId, tunnelId, agentId: session.agentId };
+  const device = `${session.agentId}|${targetOrigin}`;
+  const budgetKeys = { userId: auth.userId, tunnelId, agentId: session.agentId, device };
   const rate = await checkTunnelHttpRate(budgetKeys);
   if (!rate.ok && rate.scope === 'unavailable') {
     // The budget store (Redis) is down: fail closed, but say what it is.
@@ -303,47 +328,60 @@ tunnelHostRoutes.all('*', async (c) => {
     c.header('retry-after', String(rate.retryAfterSeconds));
     return c.text('Too many requests', 429);
   }
-  // A full tunnel queues briefly for a slot (bounded wait and depth, see
-  // TUNNEL_HTTP_QUEUE_LIMITS); a full user or agent ceiling refuses at once.
-  // The request signal aborts when the client disconnects, which gives up the
-  // queue place.
+  const method = c.req.method.toUpperCase();
   const signal = c.req.raw.signal;
-  const slot = await acquireTunnelHttpSlot(budgetKeys, { signal });
-  if (!slot.ok) {
-    if (slot.reason === 'aborted') {
-      // Nobody is reading this response; not a budget refusal.
+  const dest = c.req.header('sec-fetch-dest')?.trim().toLowerCase() ?? '';
+  // Asked again only for the files of a page: another GET may do something on the device.
+  const attempts = method === 'GET' && PAGE_FILE_DESTS.has(dest) ? 1 + SLOWER_LIMITS.length : 1;
+  let bodyB64: string | undefined;
+  let outcome!: TunnelDispatchOutcome;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    // A full tunnel queues briefly for a slot (bounded wait and depth, see
+    // TUNNEL_HTTP_QUEUE_LIMITS); a full user or agent ceiling refuses at once.
+    // The request signal aborts when the client disconnects, which gives up the
+    // queue place.
+    const slot = await acquireTunnelHttpSlot(budgetKeys, { signal });
+    if (!slot.ok) {
+      if (slot.reason === 'aborted') {
+        // Nobody is reading this response; not a budget refusal.
+        recordTunnelHttpOutcome('host', 'client_aborted');
+        return c.body(null, CLIENT_CLOSED_REQUEST);
+      }
+      recordTunnelHttpOutcome('host',
+        slot.reason === 'queue_full' ? 'queue_full' : slot.reason === 'timeout' ? 'queue_timeout' : 'rate_limited');
+      console.warn(`[tunnel-host] no room tunnel=${tunnelId} reason=${slot.scope}_${slot.reason} dest=${logWord(dest)}`);
+      c.header('retry-after', '1');
+      return c.text('Too many concurrent requests', 429);
+    }
+    if (signal.aborted) {
+      // Granted a slot just as the client left: hand it straight on.
+      slot.release();
       recordTunnelHttpOutcome('host', 'client_aborted');
       return c.body(null, CLIENT_CLOSED_REQUEST);
     }
-    recordTunnelHttpOutcome('host',
-      slot.reason === 'queue_full' ? 'queue_full' : slot.reason === 'timeout' ? 'queue_timeout' : 'rate_limited');
-    c.header('retry-after', '1');
-    return c.text('Too many concurrent requests', 429);
-  }
-  if (signal.aborted) {
-    // Granted a slot just as the client left: hand it straight on.
-    slot.release();
-    recordTunnelHttpOutcome('host', 'client_aborted');
-    return c.body(null, CLIENT_CLOSED_REQUEST);
-  }
-  let outcome: TunnelDispatchOutcome;
-  try {
-    // All gates and budgets passed: the one point for the activity bump.
-    await bumpTunnelActivity(tunnelId, session.lastActivityAt);
-    const method = c.req.method.toUpperCase();
-    const bodyB64 = method === 'GET' || method === 'HEAD' ? '' : Buffer.from(await c.req.arrayBuffer()).toString('base64');
-    outcome = await dispatchTunnelHttpRequest(tunnelId, session, {
-      method,
-      path: url.pathname + url.search,
-      headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
-      bodyB64,
-    }, { mayKeepConnection: true });
-  } finally {
-    slot.release();
+    const started = Date.now();
+    try {
+      // All gates and budgets passed: the one point for the activity bump.
+      await bumpTunnelActivity(tunnelId, session.lastActivityAt);
+      bodyB64 ??= method === 'GET' || method === 'HEAD' ? '' : Buffer.from(await c.req.arrayBuffer()).toString('base64');
+      outcome = await dispatchTunnelHttpRequest(tunnelId, session, {
+        method,
+        path: url.pathname + url.search,
+        headers: buildHostModeUpstreamHeaders(c.req.header(), { tunnelOrigin, targetOrigin, otherPorts }),
+        bodyB64,
+      }, { mayKeepConnection: true });
+      // Before the slot is handed on, so that the next one already waits its turn.
+      if (deviceFailed(outcome)) slowDownDevice(device, SLOWER_LIMITS[Math.min(attempt, SLOWER_LIMITS.length) - 1]!);
+    } finally {
+      slot.release();
+    }
+    if (outcome.ok) break;
+    console.warn(`[tunnel-host] dispatch failed tunnel=${tunnelId} reason=${outcome.reason}${outcome.detail ? `_${outcome.detail}` : ''}`
+      + ` dest=${logWord(dest)} attempt=${attempt}/${attempts} ms=${Date.now() - started}`);
+    if (!deviceFailed(outcome) || signal.aborted) break;
   }
   if (!outcome.ok) {
     recordTunnelHttpOutcome('host', 'dispatch_failed');
-    console.warn(`[tunnel-host] dispatch failed tunnel=${tunnelId} reason=${outcome.reason}`);
     return c.text(outcome.message, outcome.status);
   }
 
@@ -355,7 +393,7 @@ tunnelHostRoutes.all('*', async (c) => {
   }
   const elsewhere = isPageVisit(c, ['document', 'iframe']) && redirectToOtherPort(upstream, targetOrigin, otherPorts);
   if (elsewhere) return movedPage(c, elsewhere);
-  const { headers, contentType } = buildHostModeResponseHeaders(upstream.headers ?? {}, {
+  const { headers, contentType } = buildHostModeResponseHeaders(nameFileType(upstream.headers ?? {}, dest), {
     context: auth.context, targetOrigin, frameAncestor: config.frameAncestor, otherPorts,
   });
   const from = otherPorts.find((pair) => pair.tunnel === origin);

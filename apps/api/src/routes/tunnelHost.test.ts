@@ -50,7 +50,7 @@ const { rateMock, slotMock, releaseMock } = vi.hoisted(() => {
     slotMock: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ ok: true, release: releaseMock })),
   };
 });
-vi.mock('../services/tunnelHttpBudget', () => ({ checkTunnelHttpRate: rateMock, acquireTunnelHttpSlot: slotMock }));
+vi.mock('../services/tunnelHttpBudget', () => ({ checkTunnelHttpRate: rateMock, acquireTunnelHttpSlot: slotMock, slowDownDevice: vi.fn() }));
 const { metricMock, oversizeMetricMock } = vi.hoisted(() => ({ metricMock: vi.fn(), oversizeMetricMock: vi.fn() }));
 vi.mock('../services/tunnelHttpMetrics', () => ({
   recordTunnelHttpOutcome: metricMock,
@@ -592,7 +592,7 @@ describe('budgets and metrics', () => {
     expect(sendCommandMock).not.toHaveBeenCalled();
     expect(slotMock).not.toHaveBeenCalled();
     expect(metricMock).toHaveBeenCalledWith('host', 'rate_limited');
-    expect(rateMock).toHaveBeenCalledWith({ userId: USER_ID, tunnelId: TUNNEL_ID, agentId: AGENT_ID });
+    expect(rateMock).toHaveBeenCalledWith({ userId: USER_ID, tunnelId: TUNNEL_ID, agentId: AGENT_ID, device: `${AGENT_ID}|http://192.168.1.50:80` });
   });
 
   it('429s when the concurrency budget is full and releases the slot after dispatch', async () => {
@@ -610,7 +610,7 @@ describe('budgets and metrics', () => {
     const cookie = await enter();
     await req('/', sameOrigin(cookie));
     expect(slotMock).toHaveBeenCalledWith(
-      { userId: USER_ID, tunnelId: TUNNEL_ID, agentId: AGENT_ID },
+      { userId: USER_ID, tunnelId: TUNNEL_ID, agentId: AGENT_ID, device: `${AGENT_ID}|http://192.168.1.50:80` },
       { signal: expect.any(AbortSignal) },
     );
   });

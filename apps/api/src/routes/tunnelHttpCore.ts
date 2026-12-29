@@ -317,7 +317,7 @@ export interface UpstreamHttpResponse {
 
 export type TunnelDispatchOutcome =
   | { ok: true; upstream: UpstreamHttpResponse }
-  | { ok: false; status: 502 | 504; message: string;
+  | { ok: false; status: 502 | 504; message: string; detail?: string;
       reason: 'timeout' | 'tls_cert_untrusted' | 'agent_error' | 'malformed_response' | 'tunnel_closed' };
 
 /**
@@ -325,6 +325,15 @@ export type TunnelDispatchOutcome =
  * `session` from `runTunnelRequestGates` (which enforces ownership, status and
  * policy) and must never cast an arbitrary row into `ReachableTunnel`.
  */
+/** What went wrong at the device, for the log: never the agent's own text, which names the path. */
+function failureDetail(error: string): string {
+  for (const [pattern, detail] of [
+    [/refused/i, 'refused'], [/reset|broken pipe/i, 'reset'], [/malformed/i, 'malformed'], [/EOF/, 'cut_off'],
+    [/no route|unreachable/i, 'unreachable'],
+  ] as const) if (pattern.test(error)) return detail;
+  return 'other';
+}
+
 export async function dispatchTunnelHttpRequest(
   tunnelId: string,
   session: ReachableTunnel,
@@ -414,7 +423,7 @@ export async function dispatchTunnelHttpRequest(
       });
       return { ok: false, status: 502, message: 'Untrusted upstream certificate', reason: 'tls_cert_untrusted' };
     }
-    return { ok: false, status: 502, message: 'Bridge agent error', reason: 'agent_error' };
+    return { ok: false, status: 502, message: 'Bridge agent error', reason: 'agent_error', detail: failureDetail(err) };
   }
 
   // Parse the agent's structured HTTP response (carried in stdout).

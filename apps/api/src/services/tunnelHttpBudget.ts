@@ -19,7 +19,11 @@ export const TUNNEL_HTTP_RATE_LIMITS = { user: 1200, tunnel: 900, agent: 2400, w
 // every request is a new TLS connection.
 export const TUNNEL_HTTP_CONCURRENCY_LIMITS = { user: 24, tunnel: 6, agent: 32 } as const;
 export type TunnelBudgetScope = 'user' | 'tunnel' | 'agent';
-export interface TunnelBudgetKeys { userId: string; tunnelId: string; agentId: string }
+export interface TunnelBudgetKeys {
+  userId: string; tunnelId: string; agentId: string;
+  /** Names the device's web server for `slowDownDevice`. */
+  device?: string;
+}
 
 // Narrowest first, so the reported scope is the most specific one exhausted.
 const SCOPES: readonly TunnelBudgetScope[] = ['tunnel', 'user', 'agent'];
@@ -91,7 +95,7 @@ export type TunnelSlotResult =
   | { ok: true; release: () => void }
   | { ok: false; scope: TunnelBudgetScope; reason: TunnelSlotRefusal };
 
-type SlotEntries = ReadonlyArray<readonly [TunnelBudgetScope, string]>;
+type SlotEntries = ReadonlyArray<readonly [TunnelBudgetScope, string, string | undefined]>;
 
 interface Waiter {
   entries: SlotEntries;
@@ -103,13 +107,35 @@ const inFlight = new Map<string, number>();
 const queues = new Map<string, Waiter[]>();
 
 const entriesFor = (keys: TunnelBudgetKeys): SlotEntries =>
-  SCOPES.map((scope) => [scope, `${scope}:${idFor(keys, scope)}`] as const);
+  SCOPES.map((scope) => [scope, `${scope}:${idFor(keys, scope)}`, scope === 'tunnel' ? keys.device : undefined] as const);
 /** The tunnel scope's key (`tunnel:<id>`), which also keys the wait queue. */
 const tunnelKeyOf = (entries: SlotEntries): string => entries.find(([scope]) => scope === 'tunnel')![1];
 
+/**
+ * Devices that could not keep up, and how many requests at once each tunnel to
+ * them gets now. A small web server that answers one request at a time leaves
+ * the others waiting until the agent gives up on them. Remembered for a while,
+ * so that the next visit starts well.
+ */
+const slowed = new Map<string, { atOnce: number; until: number }>();
+const MAX_SLOWED = 1000;
+const SLOWED_MS = 12 * 60 * 60_000;
+
+export function slowDownDevice(device: string, atOnce: number): void {
+  const lower = Math.max(1, Math.min(atOnce, slowedTo(device) ?? atOnce));
+  slowed.delete(device);
+  slowed.set(device, { atOnce: lower, until: Date.now() + SLOWED_MS });
+  if (slowed.size > MAX_SLOWED) slowed.delete(slowed.keys().next().value!);
+}
+
+function slowedTo(device: string | undefined): number | undefined {
+  const entry = device === undefined ? undefined : slowed.get(device);
+  return entry && entry.until > Date.now() ? entry.atOnce : undefined;
+}
+
 function firstFullScope(entries: SlotEntries): TunnelBudgetScope | null {
-  for (const [scope, key] of entries) {
-    if ((inFlight.get(key) ?? 0) >= TUNNEL_HTTP_CONCURRENCY_LIMITS[scope]) return scope;
+  for (const [scope, key, device] of entries) {
+    if ((inFlight.get(key) ?? 0) >= (slowedTo(device) ?? TUNNEL_HTTP_CONCURRENCY_LIMITS[scope])) return scope;
   }
   return null;
 }
@@ -227,6 +253,7 @@ export function __tunnelHttpBudgetStateForTests(): { inFlight: Record<string, nu
 }
 
 export function __resetTunnelHttpBudgetForTests(): void {
+  slowed.clear();
   const waiting = [...queues.values()].flat();
   queues.clear();
   inFlight.clear();

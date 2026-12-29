@@ -29,14 +29,15 @@ vi.mock('../services/remoteWsAuthorization', () => ({ authorizeRemoteSessionCont
 vi.mock('../services/clientIp', () => ({ getTrustedClientIp: vi.fn(() => '203.0.113.7'), trustsForwardedHeadersFrom: vi.fn(() => false) }));
 vi.mock('../services/tunnelAllowlist', () => ({ getActiveAllowlistPatterns: mocks.rules }));
 vi.mock('../services/tunnelOriginOptIn', () => ({ isTunnelOriginEnabledForOrg: vi.fn(async () => true) }));
-vi.mock('../services/tunnelHttpBudget', () => ({
-  checkTunnelHttpRate: mocks.rate, acquireTunnelHttpSlot: vi.fn(async () => ({ ok: true, release: vi.fn() })),
+vi.mock('../services/tunnelHttpBudget', async (original) => ({
+  ...(await original<typeof import('../services/tunnelHttpBudget')>()), checkTunnelHttpRate: mocks.rate,
 }));
 vi.mock('../services/tunnelHttpMetrics', () => ({ recordTunnelHttpOutcome: vi.fn(), recordTunnelRewriteOversize: vi.fn() }));
 vi.mock('../services/auditService', () => ({ createAuditLogAsync: mocks.audit }));
 
 import { __resetTunnelOriginConfigForTests } from '../config/tunnelOrigin';
 import { receiveDeviceStreamData, settleDeviceStreamCommand } from '../services/deviceStream';
+import { __resetTunnelHttpBudgetForTests } from '../services/tunnelHttpBudget';
 import { tunnelHostRoutes } from './tunnelHost';
 import { installTunnelHostUpgrade } from './tunnelHostUpgrade';
 import { HOST_COOKIE_AUDIENCE, signTunnelCookie } from './tunnelHttpCore';
@@ -342,5 +343,55 @@ describe('pages on an extra port', () => {
 
   it('do not exist for a port that is not listed', async () => {
     expect((await page('/', { port: 3999 })).status).toBe(404);
+  });
+});
+
+describe('a device with a small web server', () => {
+  const get = async (path: string, dest: string) => tunnelHostRoutes.request(`http://${TUNNEL_ID}.${SUFFIX}${path}`, {
+    headers: { host: `${TUNNEL_ID}.${SUFFIX}`, cookie: await cookieFor(), 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': dest },
+  });
+  const file = (headers: Record<string, string[]> = {}) => ({ status: 'completed', stdout: JSON.stringify({
+    status: 200, headers, bodyB64: Buffer.from('a{}').toString('base64'),
+  }) });
+  beforeEach(() => { __resetTunnelHttpBudgetForTests(); });
+
+  it('gets fewer requests at once after a failure, and every file of the page arrives', async () => {
+    let now = 0;
+    let most = 0;
+    // Takes two at once and refuses the rest.
+    mocks.http.mockImplementation(async () => {
+      if (now >= 2) return { status: 'failed', error: 'dial tcp 192.168.1.50:80: connect: connection refused' };
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise((resolve) => { setTimeout(resolve, 10); });
+      now -= 1;
+      return file({ 'content-type': ['text/css'] });
+    });
+    const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => get(`/${i}.css`, 'style')));
+    expect(answers.map(({ status }) => status)).toEqual(Array(20).fill(200));
+    expect(most).toBe(2);
+    // The next visit starts with as many as the device can take.
+    mocks.http.mockClear();
+    await Promise.all(Array.from({ length: 8 }, (_, i) => get(`/${i}.css`, 'style')));
+    expect(mocks.http).toHaveBeenCalledTimes(8);
+  });
+
+  it('is not asked again for anything but the files of a page', async () => {
+    mocks.http.mockResolvedValue({ status: 'failed', error: 'Client.Timeout exceeded' });
+    expect((await get('/reboot.cgi', 'empty')).status).toBe(504);
+    expect((await get('/', 'iframe')).status).toBe(504);
+    expect(mocks.http).toHaveBeenCalledTimes(2);
+    expect((await get('/a.css', 'style')).status).toBe(504);
+    expect(mocks.http).toHaveBeenCalledTimes(5);
+  });
+
+  it('may leave out what kind of file a stylesheet or script is', async () => {
+    mocks.http.mockResolvedValue(file());
+    expect((await get('/a.css', 'style')).headers.get('content-type')).toBe('text/css');
+    expect((await get('/a.js', 'script')).headers.get('content-type')).toBe('text/javascript');
+    mocks.http.mockResolvedValue(file({ 'Content-Type': ['text/html'] }));
+    expect((await get('/a.js', 'script')).headers.get('content-type')).toBe('text/html');
+    mocks.http.mockResolvedValue(file());
+    expect((await get('/a', 'empty')).headers.get('content-type')).toBeNull();
   });
 });
