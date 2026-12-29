@@ -314,6 +314,15 @@ describe('pages on an extra port', () => {
     expect(mocks.http).not.toHaveBeenCalled();
   });
 
+  it('tell a window without a login how to get one, and nothing else', async () => {
+    const res = await page('/index.html', { headers: { cookie: '', 'sec-fetch-site': 'same-site', 'sec-fetch-dest': 'document' } });
+    expect(res.status).toBe(401);
+    expect(await res.text()).toContain('Open In New Tab');
+    const script = await page('/a.js', { headers: { cookie: '', 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' } });
+    expect(await script.text()).toBe('Unauthorized');
+    expect(mocks.http).not.toHaveBeenCalled();
+  });
+
   it('do not exist for a port that is not listed', async () => {
     expect((await page('/', { port: 3999 })).status).toBe(404);
   });

@@ -125,6 +125,24 @@ function authFailed(c: Context): Response {
   return c.text('Unauthorized', 401);
 }
 
+function isPageVisit(c: Context): boolean {
+  return c.req.method === 'GET' && c.req.header('sec-fetch-dest')?.trim().toLowerCase() === 'document';
+}
+
+/**
+ * A window without a login here: it was opened by the page inside Breeze, whose
+ * cookies (Breeze's and the device's) a browser keeps from other windows, or
+ * the login ran out. Says what to do instead of a bare "Unauthorized".
+ */
+function signInAgainPage(c: Context): Response {
+  recordTunnelHttpOutcome('host', 'auth_failed');
+  return c.html('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open this device in a new tab</title></head><body>'
+    + '<h1>Open this device in a new tab first</h1>'
+    + '<p>This window has no Breeze login for the device. Windows opened from the page inside Breeze do not get one, and a login ends after 5 minutes without use.</p>'
+    + '<ol><li>Close this window and go back to Breeze.</li><li>Click <b>Open In New Tab</b> above the device page.</li>'
+    + '<li>Sign in to the device in that tab, and open this window from there.</li></ol></body></html>', 401);
+}
+
 function gateDenied(c: Context, message: string, status: ContentfulStatusCode): Response {
   recordTunnelHttpOutcome('host', 'gate_denied');
   return c.text(message, status);
@@ -236,7 +254,7 @@ tunnelHostRoutes.all('*', async (c) => {
   const auth = await authenticate(c, tunnelId);
   if (url.pathname === PING_PATH) return auth ? c.body(null, 204) : authFailed(c);
   if (isReservedTunnelPath(url.pathname)) return c.text('Not found', 404);
-  if (!auth) return authFailed(c);
+  if (!auth) return isPageVisit(c) ? signInAgainPage(c) : authFailed(c);
 
   const gate = await runTunnelRequestGates(tunnelId, auth.userId);
   if (!gate.ok) return gateDenied(c, gate.message, gate.status);
