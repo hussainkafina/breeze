@@ -8,6 +8,7 @@ import { useRegistrationGate } from '../../stores/featuresStore';
 type LoginFormValues = {
   email: string;
   password: string;
+  rememberDevice: boolean;
 };
 
 // Org-axis SSO discovered from the address the user typed (#3229). When set,
@@ -47,6 +48,7 @@ export default function LoginForm({
       z.object({
         email: z.string().email(t('validation.email', { defaultValue: 'Enter a valid email address' })),
         password: z.string().min(8, t('validation.passwordMin', { defaultValue: 'Password must be at least 8 characters' })),
+        rememberDevice: z.boolean(),
       }),
     [t],
   );
@@ -58,7 +60,8 @@ export default function LoginForm({
     resolver: zodResolver(loginSchema),
     defaultValues: {
       email: '',
-      password: ''
+      password: '',
+      rememberDevice: false
     }
   });
 
@@ -137,6 +140,27 @@ export default function LoginForm({
           {errors.password && (
             <p data-testid="login-password-error" className="text-sm text-destructive">{errors.password.message}</p>
           )}
+        </div>
+      )}
+
+      {!ssoPrompt && (
+        <div className="space-y-1">
+          <label htmlFor="remember-device" className="flex w-fit items-center gap-2 text-sm font-medium">
+            <input
+              id="remember-device"
+              type="checkbox"
+              aria-describedby="remember-device-hint"
+              data-testid="login-remember-device"
+              className="h-4 w-4 rounded border"
+              {...register('rememberDevice')}
+            />
+            {t('login.rememberDevice', { defaultValue: 'Remember this device' })}
+          </label>
+          <p id="remember-device-hint" className="pl-6 text-xs text-muted-foreground">
+            {t('login.rememberDeviceHint', {
+              defaultValue: 'Stay signed in here when inactive, for up to 30 days. Only use this on your own device.',
+            })}
+          </p>
         </div>
       )}
 

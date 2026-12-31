@@ -19,6 +19,7 @@ import { navigateTo } from '../../lib/navigation';
 import { postLoginDestination } from '../../lib/purchaseHandoff';
 import { getSafeNext } from '../../lib/authNext';
 import { getLoginContext } from '../../lib/loginContext';
+import { setDeviceRemembered } from '../../lib/rememberDevice';
 import { discoverOrgSso, type SsoDiscoveryProvider } from '../../lib/ssoDiscovery';
 import { parseMfaChallengeResponse } from '../../lib/mfaChallenge';
 import { AUTH_BINDING_BOOTSTRAP_PATH, bootstrapBrowserAuthBinding } from '../../lib/authBinding';
@@ -175,6 +176,8 @@ export default function LoginPage({ next, partnerSlug }: LoginPageProps = {}) {
   // rather than stacked.
   const sessionExpiredNotice = ssoLoginNotice ? undefined : getSessionExpiredNotice(t);
   const [loading, setLoading] = useState(false);
+  // Kept here because the MFA step replaces the form that asked.
+  const [rememberDevice, setRememberDevice] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge>();
   const [mfaMethod, setMfaMethod] = useState<MfaMethod>('totp');
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
@@ -210,9 +213,10 @@ export default function LoginPage({ next, partnerSlug }: LoginPageProps = {}) {
   const login = useAuthStore((state) => state.login);
   const welcomeAvatarUrl = useAvatarBlobUrl(welcomeUser?.avatarUrl);
 
-  const completeSignIn = async (user: User, tokens: Tokens, requiresSetup?: boolean) => {
+  const completeSignIn = async (user: User, tokens: Tokens, requiresSetup?: boolean, remember = rememberDevice) => {
     setWelcomeUser(user);
     login(user, tokens);
+    setDeviceRemembered(user.id, remember);
     fetchAndApplyPreferences();
     const destination = postLoginDestination(requiresSetup, safeNext);
     try {
@@ -284,8 +288,9 @@ export default function LoginPage({ next, partnerSlug }: LoginPageProps = {}) {
     return () => { cancelled = true; };
   }, [cfAccessRedirectChecked, safeNext]);
 
-  const handleLogin = async (values: { email: string; password: string }) => {
+  const handleLogin = async (values: { email: string; password: string; rememberDevice: boolean }) => {
     setLoading(true);
+    setRememberDevice(values.rememberDevice);
     setError(undefined);
 
     const result = await apiLogin(values.email, values.password);
@@ -316,7 +321,7 @@ export default function LoginPage({ next, partnerSlug }: LoginPageProps = {}) {
     }
 
     if (result.user && result.tokens) {
-      await completeSignIn(result.user, result.tokens, result.requiresSetup);
+      await completeSignIn(result.user, result.tokens, result.requiresSetup, values.rememberDevice);
       return;
     }
 

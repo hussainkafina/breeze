@@ -10,6 +10,7 @@ import { getPartnersMe } from '../../lib/api/partnersMe';
 import { verdictOfRefreshOutcome } from '../../lib/refreshVerdict';
 import { useOrgStore } from '../../stores/orgStore';
 import { getJwtClaims } from '../../lib/authScope';
+import { isDeviceRemembered } from '../../lib/rememberDevice';
 import { SESSION_TIMEOUT_MAX_MINUTES } from '../../lib/sessionTimeout';
 import IdleWarningDialog from './IdleWarningDialog';
 
@@ -83,6 +84,7 @@ const DELIBERATE_ACTIVITY_EVENTS: ReadonlyArray<keyof WindowEventMap> = [
 
 export default function AdminSessionManager() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const userId = useAuthStore((state) => state.user?.id);
   // Boolean, not the token: refreshes rotate the token and must not re-run the
   // session-timeout effect (it resets the budget to the default).
   const hasAccessToken = useAuthStore((state) => Boolean(state.tokens?.accessToken));
@@ -371,12 +373,15 @@ export default function AdminSessionManager() {
       const now = Date.now();
       const idleMs = now - lastActivityAcrossTabs(lastActivityAtRef.current);
 
-      if (idleMs >= idleTimeoutMs) {
+      // Read on every beat: the choice belongs to the browser, not to this tab.
+      const remembered = isDeviceRemembered(userId);
+
+      if (!remembered && idleMs >= idleTimeoutMs) {
         await runIdleLogout();
         return;
       }
 
-      if (idleMs >= idleTimeoutMs - idleWarningLeadMs(idleTimeoutMs)) {
+      if (!remembered && idleMs >= idleTimeoutMs - idleWarningLeadMs(idleTimeoutMs)) {
         warningVisibleRef.current = true;
         setWarningVisible(true);
         setWarningRemainingMs(idleTimeoutMs - idleMs);
@@ -402,7 +407,7 @@ export default function AdminSessionManager() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [isAuthenticated, idleTimeoutMs, refreshAccessToken, runIdleLogout]);
+  }, [isAuthenticated, userId, idleTimeoutMs, refreshAccessToken, runIdleLogout]);
 
   // The 30s heartbeat raises the warning; this drives the visible countdown and
   // owns expiry, so the logout lands on the second the countdown shows 0:00

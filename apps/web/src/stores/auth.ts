@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { signupIntentSchema, type SignupIntent } from '@breeze/shared';
 import { persist } from 'zustand/middleware';
+import { clearDeviceRemembered } from '../lib/rememberDevice';
 import {
   startAuthentication,
   startRegistration,
@@ -260,6 +261,7 @@ export const useAuthStore = create<AuthState>()(
       // keep rendering until the hard redirect completes. The reason is cleared
       // by login() and by the next page load (it isn't persisted).
       logout: () => {
+        clearDeviceRemembered();
         // A partner switch in the same tab must never render the previous
         // partner's currency (lib/usePartnerCurrency caches per page).
         resetPartnerCurrencyCache();
